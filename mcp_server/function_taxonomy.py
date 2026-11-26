@@ -115,6 +115,9 @@ _FUNCTION_CATEGORY_OVERRIDES = {
     "edit_case_important_dates": "scheduling",
     # One-time future check-backs are scheduled follow-ups.
     "check_back": "scheduling",
+    # Firm procedures the assistant reads before a task (skill store).
+    "skills_list": "documents_research",
+    "read_skill": "documents_research",
     "prepare_diligence_room": "company_operations",
 }
 

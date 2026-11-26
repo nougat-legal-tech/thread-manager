@@ -40,7 +40,31 @@ def test_people_dossier_tool_description_routes_roster_questions_to_roster_looku
     assert "retrieve_case_individuals" in dossier_description
     assert "case roster" in roster_description
     assert "courtlistener parties" in roster_description.casefold()
+    assert "bankruptcy trustees" in roster_description.casefold()
     assert "recorded roles" in roster_description.casefold()
+
+
+def test_skill_tools_are_read_only_and_forward_only_scoped_skill_inputs(monkeypatch):
+    calls = []
+
+    async def fake_get(_ctx, path, params=None):
+        calls.append((path, params))
+        return {"ok": True}
+
+    monkeypatch.setattr(server, "_get", fake_get)
+    ctx = SimpleNamespace()
+
+    assert _run_immediate(server.skills_list(ctx, include_all=True)) == {"ok": True}
+    assert _run_immediate(server.read_skill(ctx, "reply-to-opposing-counsel")) == {"ok": True}
+
+    assert calls == [
+        ("/api/core/agent-skills/index", {"all": "true"}),
+        ("/api/core/agent-skills/reply-to-opposing-counsel", None),
+    ]
+    assert server.mcp._tool_manager.get_tool("skills_list").parameters["properties"].keys() == {"include_all"}
+    assert server.mcp._tool_manager.get_tool("read_skill").parameters["required"] == ["name"]
+    assert "guidance only" in server.mcp._tool_manager.get_tool("skills_list").description
+    assert "grants no" in server.mcp._tool_manager.get_tool("read_skill").description
 
 
 def test_meeting_retention_authorization_precedes_mcp_api_request(monkeypatch):

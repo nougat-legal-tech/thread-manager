@@ -1,20 +1,70 @@
 version: 1.3.11
 cache: true
 
+# Web chat is ONE agent, Vienna. Our own scoped memory lives in the chat
+# proxy / runtime table; LibreChat's is per-user key/value with no firm or
+# matter scope, so it stays off (this also turns the role permission off).
+memory:
+  disabled: true
+
+# Compaction is already on by schema default (summarise with the agent's own
+# model when history is pruned for context). Stated so it is not turned off
+# by accident.
+summarization:
+  enabled: true
+
 interface:
+  # Use the bound Vienna agent; nobody builds, shares or browses agents.
   agents:
     use: true
-    create: true
+    create: false
     share: false
     public: false
+  # Use the configured server only. `create: true` let a user register their
+  # own server (with their own headers) against the sidecar address.
   mcpServers:
     use: true
-    create: true
+    create: false
     share: false
     public: false
+  marketplace:
+    use: false
+  remoteAgents:
+    use: false
+    create: false
+    share: false
+    public: false
+  prompts:
+    use: false
+    create: false
+    share: false
+    public: false
+  skills:
+    use: true
+    create: false
+    share: false
+    public: false
+  # Conversations hold client matter content; no share links.
+  sharedLinks:
+    create: false
+    share: false
+    public: false
+    snapshotFiles: false
+  presets: false
+  memories: false
+  schedules: false
 
 endpoints:
   agents:
+    disableBuilder: true
+    # Tool approval stays OFF on purpose. A tool matched by an `ask` rule
+    # pauses the run (status requires_action) until a client posts a decision
+    # to LibreChat's resume route. Our callers (chat proxy, Django run
+    # gateway) only poll for a final message, so a paused run would time out.
+    # Approvals happen in the product's own approval panel. See
+    # docs/specs/vienna-openmausbot/E5-thread-manager-config.md.
+    toolApproval:
+      enabled: false
     # Use model-written progress from the agent's existing provider. Bound
     # the additional label work for long runs.
     activityLabel: true

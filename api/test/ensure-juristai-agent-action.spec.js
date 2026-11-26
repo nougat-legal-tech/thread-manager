@@ -304,6 +304,8 @@ describe('juristai agent action spec — parity denylist', () => {
 
   test('legitimate high-value tools remain published (full parity, not staged-safe-66)', () => {
     for (const op of [
+      'add-case',
+      'add-case-step',
       'generate-motion',
       'generate-lawsuit',
       'create-new-case',
