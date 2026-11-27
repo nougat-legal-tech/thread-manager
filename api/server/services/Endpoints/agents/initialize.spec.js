@@ -958,6 +958,38 @@ describe('initializeClient — subagent loading', () => {
     });
   });
 
+  it('passes the signed meeting grant through the live MCP tool gate before loading tools', async () => {
+    const req = makeSubagentReq();
+    req.get = jest.fn((name) =>
+      name.toLowerCase() === 'x-vienna-meeting-retention' ? 'signed-meeting-grant' : undefined,
+    );
+    mockInitializeAgent.mockResolvedValue(makePrimaryConfig({}));
+    mockAssertMeetingToolsAuthorized.mockRejectedValueOnce(
+      new Error('Vienna meeting tool authorization was denied'),
+    );
+
+    await initializeClient({
+      req,
+      res: {},
+      signal: new AbortController().signal,
+      endpointOption: makeEndpointOption(),
+    });
+
+    await expect(capturedToolExecuteOptions.loadTools(['web'], PRIMARY_ID)).rejects.toThrow(
+      'Vienna meeting tool authorization was denied',
+    );
+    expect(mockAssertMeetingToolsAuthorized).toHaveBeenCalledWith(
+      expect.objectContaining({
+        baseUrl: process.env.DJANGO_API_BASE_URL,
+        retentionGrant: 'signed-meeting-grant',
+        sessionId: 'conv_sub',
+        toolNames: ['web'],
+        fetcher: globalThis.fetch,
+      }),
+    );
+    expect(mockLoadToolsForExecution).not.toHaveBeenCalled();
+  });
+
   it('uses one normalized MCP body for discovery, deferred execution, and AgentClient', async () => {
     const requestBody = Object.freeze({
       messageId: 'response-message',

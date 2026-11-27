@@ -1053,7 +1053,10 @@ _SERIESAI_CALLER_DESCRIPTIONS = {
         "Check whether Stripe, Mailchimp, Google Analytics, and Carta connectors are linked and healthy; imported "
         "Carta cap-table data is available in company context."
     ),
-    "list_seriesai_upcoming_campaigns": "List scheduled or draft Mailchimp campaigns that have not been sent.",
+    "list_seriesai_upcoming_campaigns": (
+        "List scheduled or draft Mailchimp campaigns that have not been sent. A schedule status is only a "
+        "provider label; use scheduleStatus and scheduledFor to distinguish upcoming sends from stale records."
+    ),
     "list_seriesai_marketing_automations": "List Mailchimp automations and customer journeys with status and counts.",
     "list_seriesai_document_templates": (
         "Read-only: list the document templates the Vienna company workspace can generate, including when the user "
@@ -1719,7 +1722,11 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "invocationGuidance": (
                 "Use organization_id only for the trusted selected company scope supplied in this request; "
                 "it is the selected company caseId, not the user's firm organizationId. Never invent or "
-                "substitute an organization id; if no verified company scope is available, ask which company to select."
+                "substitute an organization id; if no verified company scope is available, "
+                "ask which company to select. "
+                "When listing campaigns, use scheduleStatus with scheduledFor: only 'upcoming' is a future send; "
+                "past_due, missing_date, or invalid_date means the provider's schedule needs attention, not that the "
+                "campaign is upcoming."
             ),
         },
     ),
@@ -2561,6 +2568,8 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         "metadataStatus": "chat_proxy_orchestration",
         "mutatesState": True,
         "requiresExplicitConfirmation": True,
+        "orchestrationCategoryIds": ["company_operations", "contracts_workflows", "documents_research"],
+        "orchestrationMutationToolNames": ["create_workflow_run", "manage_workflow_action"],
         "invocationGuidance": (
             "This IntentHandler request is routed through ChatProxy. Use AI to identify the appropriate board "
             "consent template from the authenticated document-template catalog. Create a scoped workflow run, "
@@ -2582,6 +2591,8 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         "metadataStatus": "chat_proxy_orchestration",
         "mutatesState": True,
         "requiresExplicitConfirmation": True,
+        "orchestrationCategoryIds": ["company_operations", "contracts_workflows", "documents_research"],
+        "orchestrationMutationToolNames": ["create_workflow_run", "manage_workflow_action"],
         "invocationGuidance": (
             "This IntentHandler request is routed through ChatProxy. Use AI to identify a supported SAFE "
             "template from the authenticated document-template catalog, then create a scoped workflow run and "
@@ -2603,6 +2614,8 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         "metadataStatus": "chat_proxy_orchestration",
         "mutatesState": True,
         "requiresExplicitConfirmation": True,
+        "orchestrationCategoryIds": ["company_operations", "contracts_workflows", "documents_research"],
+        "orchestrationMutationToolNames": ["create_workflow_run", "manage_workflow_action"],
         "invocationGuidance": (
             "This IntentHandler request is routed through ChatProxy. Use AI to identify a supported financing "
             "template from the authenticated document-template catalog, then create a scoped workflow run and "
