@@ -5948,6 +5948,45 @@ async def use_automation_template(
 
 @mcp.tool(
     description=(
+        "For a firm admin: list the personal automation templates of a workspace and which positions the firm has "
+        "switched each on for, plus the firm's list of positions. Use before set_template_positions, or when an "
+        "admin asks which automations their people get by default."
+    )
+)
+async def list_firm_template_positions(ctx: Context, app_id: str) -> dict:
+    return await _get(ctx, "/api/core/automations/templates/firm-defaults", {"appId": app_id})
+
+
+@mcp.tool(
+    description=(
+        "For a firm admin: choose which positions get a personal automation template, for example the daily "
+        "deadlines brief for every associate. Send the full list of positions each time (an empty list switches "
+        "it off). Each person in those positions then gets a draft they must confirm themselves, once; nothing is "
+        "switched on for them. Requires user_confirmed=true, which you may set only after the admin explicitly "
+        "agreed in this conversation to that template and those positions."
+    )
+)
+async def set_template_positions(
+    ctx: Context,
+    template_id: str,
+    app_id: str,
+    positions: list[str],
+    user_confirmed: bool = False,
+) -> dict:
+    if not user_confirmed:
+        return {
+            "error": "confirmation_required",
+            "message": "Show the admin the template and positions, ask them to confirm, then retry.",
+        }
+    return await _post(
+        ctx,
+        f"/api/core/automations/templates/{quote(str(template_id), safe='')}/positions",
+        {"appId": app_id, "positions": list(positions or [])},
+    )
+
+
+@mcp.tool(
+    description=(
         "Act on one automation by id. action: confirm (the user said yes to a proposal you showed them), approve "
         "(an admin or manager signs off a team/firm automation awaiting approval), pause, resume, delete, or "
         "mute / unmute (the user stops or restarts receiving a team or firm automation for themselves only; it "
