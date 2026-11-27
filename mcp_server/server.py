@@ -1169,7 +1169,8 @@ async def bulk_edit_case_action_items(
         "exists in multiple products, including SeriesAI apps 3 and 4. On update, use assistant_excerpt to leave a concise verified result or a blocker "
         "and next human action visible on the task. For create or update requests, action_items can batch changes and "
         "assignee or assigned_to can provide a default owner. Use apply_to_all only when the user explicitly selects every matching task; "
-        "the same operation then uses the shared bulk endpoint."
+        "the same operation then uses the shared bulk endpoint. When the user asks only to preview, draft, or see what would change, "
+        "pass dry_run=true: nothing is created, changed, or deleted, and the planned change is returned for you to show."
     )
 )
 async def edit_case_action_items(
@@ -1281,6 +1282,15 @@ async def edit_case_action_items(
         _set_payload_value(payload, key, value)
     _set_payload_value(payload, "actionItems", action_items)
     _set_payload_value(payload, "appId", app_id)
+    if dry_run:
+        # Live 2026-11-25 (Slack 1795658311.510399): a preview-only request
+        # created "Review QA checklist" because this path had no preview mode.
+        return {
+            "dryRun": True,
+            "saved": False,
+            "message": "Preview only: nothing was created, changed, or deleted.",
+            "plannedChange": payload,
+        }
     return await _post(ctx, "/api/edit-case-action-items/", payload)
 
 
@@ -2009,6 +2019,10 @@ async def search_documents(
         "caseId": case_id,
         "docketId": case_id,
         "query": query,
+        # The agent presents the result in its own reply. Live 2026-11-25: the
+        # proxy also posted a separate "Your Document Research" DM with an
+        # unrelated Vanta excerpt the agent had correctly rejected.
+        "responseOnly": True,
     }
     if top_k is not None:
         payload["top_k"] = top_k
@@ -2227,6 +2241,7 @@ async def search_documents_for_excerpts(
         "caseId": case_id,
         "docketId": case_id,
         "query": query,
+        "responseOnly": True,  # see search_documents
     }
     if top_k is not None:
         payload["top_k"] = top_k
