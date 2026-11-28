@@ -226,3 +226,26 @@ def test_using_a_template_only_drafts_it(calls):
             {"appId": "2", "timezone": "America/New_York"},
         )
     ]
+
+
+def _ctx_with_headers(headers):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(request_context=SimpleNamespace(request=SimpleNamespace(headers=headers)))
+
+
+def test_a_draft_carries_the_conversation_the_chat_harness_stamped(calls):
+    ctx = _ctx_with_headers({"x-vienna-conversation-id": "conv-123"})
+
+    _run(server.propose_automation(ctx, name="Brief", cadence=WEEKLY, prompt="Summarise.", time_zone="UTC"))
+    _run(server.use_automation_template(ctx, template_id="daily_deadlines_brief", app_id="2"))
+
+    assert calls[0][2]["proposedIn"] == {"conversationId": "conv-123"}
+    assert calls[1][2]["proposedIn"] == {"conversationId": "conv-123"}
+
+
+@pytest.mark.parametrize("headers", [{}, {"x-vienna-conversation-id": "x" * 129}, {"x-vienna-conversation-id": "a\nb"}])
+def test_no_or_unusable_conversation_header_sends_no_conversation(calls, headers):
+    _run(server.propose_automation(_ctx_with_headers(headers), name="Brief", cadence=WEEKLY, prompt="S.", time_zone="UTC"))
+
+    assert "proposedIn" not in calls[0][2]

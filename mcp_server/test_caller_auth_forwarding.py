@@ -1,7 +1,8 @@
 """The MCP bridge must preserve the authenticated caller for Django policy checks."""
 
-from pathlib import Path
+import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import mcp_server.server as server
@@ -93,20 +94,17 @@ def test_join_meeting_forwards_caller_token_scope_and_consent_flag(monkeypatch):
 
     assert result == {"ok": True}
     assert tokens == ["Bearer signed-user-token"]
-    assert calls == [
-        (
-            "POST",
-            "/api/core/meeting-sessions/",
-            {
-                "content": (
-                    '{"meetingUrl": "https://zoom.us/j/123456789", '
-                    '"meetingTitle": "Status meeting", "appId": "4", '
-                    '"caseId": "matter-123", "participationMode": "proactive", '
-                    '"consentGiven": true}'
-                ),
-            },
-        ),
-    ]
+    assert len(calls) == 1
+    method, path, kwargs = calls[0]
+    assert (method, path) == ("POST", "/api/core/meeting-sessions/")
+    assert json.loads(kwargs["content"]) == {
+        "meetingUrl": "https://zoom.us/j/123456789",
+        "meetingTitle": "Status meeting",
+        "appId": "4",
+        "caseId": "matter-123",
+        "participationMode": "proactive",
+        "consentGiven": True,
+    }
 
 
 def test_join_meeting_guidance_allows_direct_link_request_without_second_confirmation():

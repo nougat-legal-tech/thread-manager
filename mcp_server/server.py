@@ -118,6 +118,16 @@ def _client(token: str | None) -> httpx.AsyncClient:
     )
 
 
+def _conversation_id(ctx: Context) -> str | None:
+    """The chat conversation this call belongs to, as chat_proxy's harness stamped it (never a model argument)."""
+    request = getattr(getattr(ctx, "request_context", None), "request", None)
+    headers = getattr(request, "headers", None)
+    if headers is None:
+        return None
+    value = str(headers.get("x-vienna-conversation-id") or "").strip()
+    return value if value and len(value) <= 128 and value.isprintable() else None
+
+
 def _token(ctx: Context) -> str | None:
     request_context = getattr(ctx, "request_context", None)
     request = getattr(request_context, "request", None)
@@ -1173,7 +1183,7 @@ async def bulk_edit_case_action_items(
         "pass dry_run=true: nothing is created, changed, or deleted, and the planned change is returned for you to show."
     )
 )
-async def edit_case_action_items(
+async def edit_case_action_items(  # noqa: C901 - supports the documented single and bulk action-item operations.
     ctx: Context,
     case_id: str,
     operation: str,
@@ -6041,6 +6051,8 @@ async def propose_automation(
         "delivery": {"channels": delivery_channels} if delivery_channels else None,
         "actionPolicy": action_policy,
         "via": via or "chat",
+        # Lets the confirm card appear in the conversation that proposed it.
+        "proposedIn": {"conversationId": _conversation_id(ctx)} if _conversation_id(ctx) else None,
     }
     return await _post(ctx, "/api/core/automations", {k: v for k, v in body.items() if v is not None})
 
@@ -6082,7 +6094,12 @@ async def use_automation_template(
     via: str | None = None,
 ) -> dict:
     """Turn a role template into a proposal; the user must confirm before it runs."""
-    body = {"appId": app_id, "timezone": time_zone, "via": via}
+    body = {
+        "appId": app_id,
+        "timezone": time_zone,
+        "via": via,
+        "proposedIn": {"conversationId": _conversation_id(ctx)} if _conversation_id(ctx) else None,
+    }
     return await _post(
         ctx,
         f"/api/core/automations/templates/{quote(str(template_id), safe='')}/propose",
