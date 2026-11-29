@@ -221,6 +221,17 @@ jobs:
           for c in containers:
               if c["image"].rsplit(":", 1)[0] == repo:
                   c["image"] = new_image
+                  # Meeting tool authorization is checked against Django by
+                  # the running LibreChat API immediately before tools load.
+                  environment = c.setdefault("environment", [])
+                  base_url = next(
+                      (item for item in environment if item.get("name") == "DJANGO_API_BASE_URL"),
+                      None,
+                  )
+                  if base_url is None:
+                      environment.append({"name": "DJANGO_API_BASE_URL", "value": "https://api-dev.juristai.org"})
+                  else:
+                      base_url["value"] = "https://api-dev.juristai.org"
 
           mcp_container = next((c for c in containers if c["name"] == mcp_container_name), None)
           if mcp_container is None:

@@ -1996,24 +1996,30 @@ async def retrieve_case_summary(ctx: Context, case_id: str, app_id: str) -> dict
     return await _post(ctx, "/api/retrieve-case-summary/", {"caseId": case_id, "appId": app_id})
 
 
-@mcp.tool(description="Search precedents and case authorities for an authenticated case.")
+@mcp.tool(
+    description=(
+        "Search public legal authorities for an authenticated user, optionally grounded in an authorized case. "
+        "Omit case_id for general legal research."
+    )
+)
 async def precedent_query(
     ctx: Context,
     query: str,
-    case_id: str,
     app_id: str,
+    case_id: str | None = None,
 ) -> dict:
     blocked = _seriesai_litigation_block(app_id, "precedent_search")
     if blocked is not None:
         return blocked
     payload: dict[str, Any] = {
         "query": query,
-        "caseId": case_id,
         "appId": app_id,
         # MCP is a request/response surface: return the authorities to the
         # caller without also sending email or persisting research artifacts.
         "responseOnly": True,
     }
+    if case_id:
+        payload["caseId"] = case_id
     return await _post(ctx, "/api/man-search-precs/", payload)
 
 
@@ -4735,9 +4741,46 @@ async def send_signature_reminder(ctx: Context, signature_id: str) -> dict:
     return await _post(ctx, f"/api/signatures/requests/{signature_id}/send-reminder", {})
 
 
-@mcp.tool(description="Void (cancel) an existing signature request.")
-async def void_signature_request(ctx: Context, signature_id: str) -> dict:
-    return await _post(ctx, f"/api/signatures/requests/{signature_id}/void", {})
+@mcp.tool(
+    description=(
+        "Preview and, after explicit user confirmation, void one signature request. Always provide the trusted "
+        "case_id and app_id. First call with dry_run=true to retrieve the exact request without changing it. "
+        "After the user confirms, call again with dry_run=false; include a reason when supplied."
+    )
+)
+async def void_signature_request(
+    ctx: Context,
+    signature_id: str,
+    case_id: str,
+    app_id: str,
+    reason: str | None = None,
+    dry_run: bool = False,
+) -> dict:
+    if not dry_run and _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This signature request needs the person's own confirmation. Show the scoped preview and ask them "
+            "to approve it before voiding."
+        )
+    detail = await _get(
+        ctx,
+        f"/api/signatures/requests/{signature_id}",
+        {"caseId": case_id, "appId": app_id},
+    )
+    if dry_run:
+        return {
+            "status": "preview",
+            "preview": True,
+            "detail": detail,
+            "text": (
+                "This signature request has not been voided. Review the exact request and obtain explicit "
+                "confirmation before calling again with dry_run=false."
+            ),
+        }
+    return await _post(
+        ctx,
+        f"/api/signatures/requests/{signature_id}/void",
+        {"reason": reason or ""},
+    )
 
 
 # ===========================================================================
@@ -4745,12 +4788,19 @@ async def void_signature_request(ctx: Context, signature_id: str) -> dict:
 # ===========================================================================
 
 
-@mcp.tool(description="Start an async motion-generation workflow for a case.")
+@mcp.tool(
+    description=(
+        "Start an asynchronous motion-generation workflow for an authorized case. Supply the motion type, "
+        "supporting context when available, and selected discovery file IDs when exact quotes are requested. "
+        "The drafting Lambda defaults an omitted filing date to today."
+    )
+)
 async def generate_motion(
     ctx: Context,
     case_id: str,
     motion_type: str,
     support: str | None = None,
+    date: str | None = None,
     include_exact_discovery_quotes: bool = False,
     discovery_file_ids: list[str] | None = None,
     app_id: str | None = None,
@@ -4760,9 +4810,11 @@ async def generate_motion(
         return blocked
     payload: dict[str, object] = {
         "caseId": case_id,
-        "motionType": motion_type,
-        "support": support,
+        "motion_type": motion_type,
+        "asyncInvoke": True,
     }
+    _set_payload_value(payload, "support", support)
+    _set_payload_value(payload, "date", date)
     _set_payload_value(payload, "appId", app_id)
     if include_exact_discovery_quotes:
         payload["includeExactDiscoveryQuotes"] = True
@@ -4795,15 +4847,28 @@ async def rag_search(
     return await _post(ctx, "/api/rag-query-proxy/", payload)
 
 
-@mcp.tool(description="Start an async demand-letter workflow.")
+@mcp.tool(
+    description=(
+        "Start an asynchronous demand-letter workflow for an authorized case. Sender and recipient names and "
+        "address lines are required. Email delivery is disabled unless the user explicitly requests sending."
+    )
+)
 async def demand_letter(
     ctx: Context,
-    case_id: str | None = None,
-    recipient_name: str | None = None,
+    case_id: str,
+    recipient_name: str,
+    recipient_address_lines: list[str],
+    sender_name: str,
+    sender_address_lines: list[str],
+    app_id: str | None = None,
     recipient_email: str | None = None,
+    recipient_company: str | None = None,
+    sender_email: str | None = None,
+    sender_phone: str | None = None,
     subject_line: str | None = None,
     support: str | None = None,
-    app_id: str | None = None,
+    letter_date: str | None = None,
+    send_email: bool = False,
 ) -> dict:
     blocked = _seriesai_litigation_block(app_id, "demand_letter")
     if blocked is not None:
@@ -4811,30 +4876,58 @@ async def demand_letter(
     payload: dict[str, object] = {
         "caseId": case_id,
         "recipientName": recipient_name,
-        "recipientEmail": recipient_email,
-        "subjectLine": subject_line,
-        "support": support,
+        "recipientAddressLines": recipient_address_lines,
+        "senderName": sender_name,
+        "senderAddressLines": sender_address_lines,
+        "asyncInvoke": True,
+        "sendEmail": send_email,
     }
+    for key, value in (
+        ("recipientEmail", recipient_email),
+        ("recipientCompany", recipient_company),
+        ("senderEmail", sender_email),
+        ("senderPhone", sender_phone),
+        ("subjectLine", subject_line),
+        ("support", support),
+        ("letterDate", letter_date),
+    ):
+        _set_payload_value(payload, key, value)
     _set_payload_value(payload, "appId", app_id)
     return await _post(ctx, "/api/demand-letter/", payload)
 
 
-@mcp.tool(description="Start an async lawsuit-generation workflow.")
+@mcp.tool(
+    description=(
+        "Start an asynchronous lawsuit-generation workflow for an authorized case. Supply the requested "
+        "document or motion type and supporting context when available; the drafting Lambda defaults an omitted "
+        "filing date to today."
+    )
+)
 async def generate_lawsuit(
     ctx: Context,
     case_id: str,
+    motion_type: str | None = None,
     support: str | None = None,
+    document_type: str | None = None,
+    date: str | None = None,
     include_exact_discovery_quotes: bool = False,
     discovery_file_ids: list[str] | None = None,
     app_id: str | None = None,
 ) -> dict:
+    requested_type = str(motion_type or document_type or "").strip()
+    if not requested_type:
+        return {"error": "A lawsuit document type is required."}
     blocked = _seriesai_litigation_block(app_id, "lawsuit_generation")
     if blocked is not None:
         return blocked
     payload: dict[str, object] = {
         "caseId": case_id,
-        "support": support,
+        "motionType": requested_type,
+        "asyncInvoke": True,
     }
+    _set_payload_value(payload, "support", support)
+    _set_payload_value(payload, "documentType", document_type)
+    _set_payload_value(payload, "date", date)
     _set_payload_value(payload, "appId", app_id)
     if include_exact_discovery_quotes:
         payload["includeExactDiscoveryQuotes"] = True
@@ -5024,9 +5117,18 @@ async def doc_critique(
     )
 
 
-@mcp.tool(description="Generate a lawsuit recommendation based on case details.")
-async def recommend_lawsuit(ctx: Context, case_id: str | None = None, support: str | None = None) -> dict:
-    return await _post(ctx, "/api/recommend-lawsuit/", {"caseId": case_id, "support": support})
+@mcp.tool(description="Generate a lawsuit recommendation based on an authorized case and optional supporting context.")
+async def recommend_lawsuit(
+    ctx: Context,
+    case_id: str,
+    app_id: str | None = None,
+    support: str | None = None,
+) -> dict:
+    return await _post(
+        ctx,
+        "/api/recommend-lawsuit/",
+        {"caseId": case_id, "appId": app_id, "support": support},
+    )
 
 
 # ===========================================================================

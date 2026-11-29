@@ -953,6 +953,21 @@ MCP_FUNCTION_METADATA: dict[str, dict[str, Any]] = {
     )
 }
 
+MCP_FUNCTION_METADATA["void_signature_request"] = {
+    "surfaces": ["intent_handler", "chat_proxy"],
+    "requiresCaseId": True,
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+    "mutatesState": True,
+    "requiresExplicitConfirmation": True,
+    "sendsExternalMessage": True,
+    "startsAsyncWorkflow": False,
+    "invocationGuidance": (
+        "Voiding is destructive and may notify signers through the signature provider. Pass case_id and app_id "
+        "from trusted context. First call with dry_run=true, review the scoped request details with the user, "
+        "and obtain explicit confirmation before calling again with dry_run=false. Pass a supplied reason."
+    ),
+}
+
 MCP_FUNCTION_METADATA["join_meeting"] = {
     "trustedScopeBindings": {"app_id": "appId"},
     "requiresCaseId": False,
@@ -1873,7 +1888,32 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "name": "draft_motion",
             "operationId": "generate-motion",
             "surfaces": ["chat_proxy", "intent_handler"],
-            "verification": "operation_id_match_only",
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2"],
+            "requiresCaseId": True,
+            "invocationGuidance": (
+                "Start motion drafting only for the authorized litigation case. Infer motion_type from the user's "
+                "full request using the model; if the requested motion is not clear enough to name accurately, ask "
+                "which motion they want instead of choosing a fixed default. Include relevant support from the "
+                "request when available. This starts an asynchronous workflow and returns its tracking result."
+            ),
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "inputSchemasBySurface": {
+                "intent_handler": {
+                    "type": "object",
+                    "properties": {
+                        "appId": {"type": "string"},
+                        "userId": {"type": "string"},
+                        "caseId": {"type": "string"},
+                    },
+                    "required": ["appId", "userId", "caseId"],
+                }
+            },
+            "notes": (
+                "The caller and shared generate_motion wrapper reach the same generate-motion endpoint. The MCP "
+                "wrapper requires motion_type; the model must derive it from the full user request and clarify when "
+                "it is underspecified. Django authenticates the user and authorizes the case."
+            ),
         },
         {
             "name": "start_motion_generation",
@@ -1887,7 +1927,34 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "name": "lawsuit_recommendation",
             "operationId": "recommend-lawsuit",
             "surfaces": ["chat_proxy", "intent_handler"],
-            "verification": "operation_id_match_only",
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2"],
+            "requiresCaseId": True,
+            "invocationGuidance": (
+                "Generate a recommendation only for the explicitly selected authorized case. The handler reads "
+                "the represented plaintiff or defendant role from that case; do not ask the user to repeat it. "
+                "Pass the user's supporting context when supplied, and do not substitute a general "
+                "legal research request."
+            ),
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "inputSchemasBySurface": {
+                "intent_handler": {
+                    "type": "object",
+                    "properties": {
+                        "appId": {"type": "string"},
+                        "userId": {"type": "string"},
+                        "caseId": {"type": "string"},
+                        "support": {"type": "string"},
+                    },
+                    "required": ["appId", "userId", "caseId"],
+                }
+            },
+            "notes": (
+                "The shared MCP operation calls Django's authenticated recommend-lawsuit endpoint. The caller's "
+                "caseId, appId, and optional support are forwarded; Django binds the authenticated user and "
+                "checks case access. The MCP wrapper requires caseId and no longer silently relies on Django's "
+                "default app."
+            ),
         },
     ),
     "list_action_items": (
@@ -1940,7 +2007,37 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "name": "retrieve_case_important_dates",
             "operationId": "list-case-important-dates",
             "surfaces": ["chat_proxy", "intent_handler"],
-            "verification": "operation_id_match_only",
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2"],
+            "requiresCaseId": True,
+            "invocationGuidance": (
+                "Use only for recorded deadlines and important dates in the authorized litigation case. "
+                "Set openOnly according to the user's full request: true for outstanding deadlines only, "
+                "false for the full history, and do not infer from keyword matching. Exclude booking projections "
+                "and preserve the legacy result limit unless the user asks for a different amount."
+            ),
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "defaultArguments": {"exclude_booking_projections": True, "result_limit": 25},
+            "argumentBindings": {"openOnly": "open_only", "resultLimit": "result_limit"},
+            "inputSchemasBySurface": {
+                "intent_handler": {
+                    "type": "object",
+                    "properties": {
+                        "appId": {"type": "string"},
+                        "userId": {"type": "string"},
+                        "caseId": {"type": "string"},
+                        "openOnly": {"type": ["boolean", "null"]},
+                        "resultLimit": {"type": "integer", "minimum": 1},
+                    },
+                    "required": ["appId", "userId", "caseId"],
+                }
+            },
+            "notes": (
+                "The caller and Django tool share the list-case-important-dates read endpoint. Django authenticates "
+                "the caller and authorizes case access; userId is not forwarded as a query parameter. The caller's "
+                "openOnly and resultLimit fields map to open_only and result_limit, and the MCP request excludes "
+                "booking projections as the legacy action does."
+            ),
         },
         {
             "name": "retrieve_company_timeline",
@@ -2066,7 +2163,15 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "name": "search_precedents",
             "operationId": "precedent-query",
             "surfaces": ["chat_proxy", "intent_handler"],
-            "verification": "operation_id_match_only",
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2"],
+            "requiresCaseId": False,
+            "trustedScopeBindings": {"app_id": "appId"},
+            "invocationGuidance": (
+                "Use for public legal-authority research. Include case_id only when the user explicitly grounds "
+                "the research in an authorized matter; omit it for a general legal question. The app_id is bound "
+                "from the trusted litigation workspace."
+            ),
         },
     ),
     "demand_letter": (
@@ -2082,7 +2187,35 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "name": "start_lawsuit_generation",
             "operationId": "generate-lawsuit",
             "surfaces": ["chat_proxy", "intent_handler"],
-            "verification": "operation_id_match_only",
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2"],
+            "requiresCaseId": True,
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "argumentBindings": {"documentType": "document_type"},
+            "invocationGuidance": (
+                "Start lawsuit drafting only for the authorized litigation case, using the explicit documentType "
+                "provided by the caller as the requested type. Preserve the user's supporting context. This starts "
+                "an asynchronous workflow; do not send or file the generated document without a separate explicit "
+                "request."
+            ),
+            "inputSchemasBySurface": {
+                "intent_handler": {
+                    "type": "object",
+                    "properties": {
+                        "appId": {"type": "string"},
+                        "userId": {"type": "string"},
+                        "caseId": {"type": "string"},
+                        "documentType": {"type": "string"},
+                        "support": {"type": "string"},
+                    },
+                    "required": ["appId", "userId", "caseId", "documentType", "support"],
+                }
+            },
+            "notes": (
+                "The MCP wrapper accepts document_type and uses that explicit caller value as Django's required "
+                "motionType when a separate motion_type is not supplied, while preserving documentType. Django "
+                "authenticates the caller, enforces staff access, and binds the case to the authenticated user."
+            ),
         },
     ),
     "update_action_item": (
