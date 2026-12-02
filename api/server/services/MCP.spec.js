@@ -2214,6 +2214,64 @@ describe('User parameter passing tests', () => {
       );
     });
 
+    it('binds the case roster MCP arguments to the active authorized chat scope', async () => {
+      const mockUser = { id: 'case-roster-user', role: 'USER' };
+      const mockRes = { write: jest.fn(), flush: jest.fn() };
+      const { getRoleByName } = require('~/models');
+      getRoleByName.mockResolvedValue({
+        permissions: {
+          [PermissionTypes.MCP_SERVERS]: {
+            [Permissions.USE]: true,
+          },
+        },
+      });
+      const callTool = jest.fn().mockResolvedValue([{ content: [] }, null]);
+      mockGetMCPManager.mockReturnValue({ callTool });
+
+      const toolKey = `retrieve_case_individuals${D}juristai-django`;
+      const mcpTool = await createMCPTool({
+        res: mockRes,
+        user: mockUser,
+        config: { url: 'http://127.0.0.1:8001/mcp' },
+        toolKey,
+        provider: 'openai',
+        userMCPAuthMap: {},
+        requestBody: {
+          appId: 2,
+          caseId: '72259452',
+          metadata: { appId: 2, caseId: '72259452' },
+        },
+        availableTools: {
+          [toolKey]: {
+            function: {
+              description: 'Return the case roster',
+              parameters: { type: 'object', properties: {} },
+            },
+          },
+        },
+      });
+
+      await mcpTool.invoke(
+        { case_id: 'model-selected-other-case', app_id: '1' },
+        {
+          configurable: { user: mockUser },
+          metadata: {
+            provider: 'openai',
+            thread_id: 'thread-case-roster',
+            run_id: 'run-case-roster',
+          },
+          toolCall: {},
+        },
+      );
+
+      expect(callTool).toHaveBeenCalledWith(
+        expect.objectContaining({
+          toolName: 'retrieve_case_individuals',
+          toolArguments: { case_id: '72259452', app_id: '2' },
+        }),
+      );
+    });
+
     it('should reject tool execution when user lacks MCP server use permission', async () => {
       const mockUser = { id: 'mcp-denied-user', role: 'USER' };
       const mockRes = { write: jest.fn(), flush: jest.fn() };

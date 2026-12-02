@@ -1,0 +1,116 @@
+const { addMeetingCallableTools } = require('./meetingCallableTools');
+
+describe('addMeetingCallableTools', () => {
+  const requestBody = {
+    appId: '4',
+    caseId: 'case-1',
+    juristaiToolContext: {
+      user: { appId: '4' },
+      case: { caseId: 'case-1' },
+      availableTools: [
+        { name: 'retrieve_public_docket_records', mcpCallable: true, appIds: ['1', '2'] },
+        { name: 'send_email', mcpCallable: false },
+        { name: 'untrusted.tool', mcpCallable: true },
+      ],
+    },
+  };
+
+  it('adds only scoped, registered MCP callables to a signed meeting turn', () => {
+    const agent = { tools: ['retrieve_public_docket_records_mcp_juristai-django'] };
+
+    addMeetingCallableTools(agent, requestBody, true);
+
+    expect(agent.tools).toEqual(['retrieve_public_docket_records_mcp_juristai-django']);
+  });
+
+  it('leaves ordinary turns unchanged even if a tool context is present', () => {
+    const agent = { tools: [] };
+
+    addMeetingCallableTools(agent, requestBody, false);
+
+    expect(agent.tools).toEqual([]);
+  });
+
+  it('adds no tool when the request has no authenticated app/case scope', () => {
+    const agent = { tools: [] };
+    const unscopedRequest = {
+      juristaiToolContext: {
+        availableTools: [
+          { name: 'retrieve_public_docket_records', mcpCallable: true, appIds: ['1', '2'] },
+        ],
+      },
+    };
+
+    addMeetingCallableTools(agent, unscopedRequest, true);
+
+    expect(agent.tools).toEqual([]);
+  });
+
+  it('uses Django’s tool context as the trusted app scope when request metadata omits it', () => {
+    const agent = { tools: [] };
+    const meetingRequest = {
+      juristaiToolContext: {
+        user: { appId: '1' },
+        availableTools: [
+          { name: 'retrieve_public_docket_records', mcpCallable: true, appIds: ['1', '2'] },
+        ],
+      },
+    };
+
+    addMeetingCallableTools(agent, meetingRequest, true);
+
+    expect(agent.tools).toEqual(['retrieve_public_docket_records_mcp_juristai-django']);
+  });
+
+  it('adds shared read tools and owner-checked session controls for a signed meeting', () => {
+    const agent = { tools: [] };
+    const meetingRequest = {
+      juristaiToolContext: {
+        user: { appId: '4' },
+        availableTools: [
+          { name: 'search_imanage_documents', mcpCallable: true },
+          { name: 'control_meeting_session', mcpCallable: true },
+          { name: 'update_clio_matter', mcpCallable: false },
+        ],
+      },
+    };
+
+    addMeetingCallableTools(agent, meetingRequest, true);
+
+    expect(agent.tools).toEqual([
+      'search_imanage_documents_mcp_juristai-django',
+      'control_meeting_session_mcp_juristai-django',
+    ]);
+  });
+
+  it('keeps app-restricted public docket tools out of another app scope', () => {
+    const agent = { tools: [] };
+    const meetingRequest = {
+      juristaiToolContext: {
+        user: { appId: '3' },
+        availableTools: [
+          {
+            name: 'retrieve_public_docket_records',
+            mcpCallable: true,
+            appIds: ['1', '2'],
+          },
+        ],
+      },
+    };
+
+    addMeetingCallableTools(agent, meetingRequest, true);
+
+    expect(agent.tools).toEqual([]);
+  });
+
+  it.each([[{ ...requestBody, appId: '5' }], [{ ...requestBody, caseId: 'case-2' }]])(
+    'fails closed when request scope does not match Django tool context',
+    (scopedRequest) => {
+      const agent = { tools: [] };
+
+      addMeetingCallableTools(agent, scopedRequest, true);
+
+      expect(agent.tools).toEqual([]);
+    },
+  );
+});

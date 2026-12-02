@@ -46,6 +46,7 @@ def test_people_dossier_tool_description_routes_roster_questions_to_roster_looku
 
 def test_skill_tools_are_read_only_and_forward_only_scoped_skill_inputs(monkeypatch):
     calls = []
+    monkeypatch.setattr(server, "_SKILLS_ENABLED", True)
 
     async def fake_get(_ctx, path, params=None):
         calls.append((path, params))
@@ -63,7 +64,7 @@ def test_skill_tools_are_read_only_and_forward_only_scoped_skill_inputs(monkeypa
     ]
     assert server.mcp._tool_manager.get_tool("skills_list").parameters["properties"].keys() == {"include_all"}
     assert server.mcp._tool_manager.get_tool("read_skill").parameters["required"] == ["name"]
-    assert "guidance only" in server.mcp._tool_manager.get_tool("skills_list").description
+    assert "reviewed procedures" in server.mcp._tool_manager.get_tool("skills_list").description
     assert "grants no" in server.mcp._tool_manager.get_tool("read_skill").description
 
 
@@ -334,6 +335,70 @@ def test_case_signature_map_entry_is_read_only_and_uses_trusted_scope():
     assert "open_only should be true" in record["invocationGuidance"]
     assert "open_only" in record["inputSchema"]["properties"]
     assert record["callerResultProjection"]["targetKey"] == "slackSignatureRequests"
+
+
+def test_review_tools_are_registered_and_forward_case_scoped_inputs(monkeypatch):
+    calls = []
+
+    async def fake_post(_ctx, path, body):
+        calls.append((path, body))
+        return {"ok": True}
+
+    monkeypatch.setattr(server, "_post", fake_post)
+    ctx = SimpleNamespace()
+    positions = [{"label": "Indemnity", "position": "Cap liability at fees"}]
+    documents = [{"name": "MSA", "text": "The supplier's liability is unlimited."}]
+    columns = [{"name": "Liability cap", "prompt": "Identify the cap."}]
+
+    assert _run_immediate(
+        server.playbook_review(
+            ctx,
+            case_id="case-1",
+            document_text="Draft agreement",
+            positions=positions,
+            app_id="4",
+        )
+    ) == {"ok": True}
+    assert _run_immediate(
+        server.tabular_review(
+            ctx,
+            case_id="case-1",
+            documents=documents,
+            columns=columns,
+            app_id="4",
+        )
+    ) == {"ok": True}
+
+    assert calls == [
+        (
+            "/api/core/playbook-review/",
+            {
+                "caseId": "case-1",
+                "documentText": "Draft agreement",
+                "positions": positions,
+                "appId": "4",
+            },
+        ),
+        (
+            "/api/core/tabular-review/",
+            {"caseId": "case-1", "documents": documents, "columns": columns, "appId": "4"},
+        ),
+    ]
+
+    registered = {tool.name for tool in server.mcp._tool_manager.list_tools()}
+    assert {"playbook_review", "tabular_review"} <= registered
+
+    toc = _run_immediate(server.browse_function_map(ctx))
+    records = {}
+    for category in toc["categories"]:
+        selected = _run_immediate(server.browse_function_map(ctx, category["id"]))
+        records.update({record["name"]: record for record in selected["functions"]})
+    for name in ("playbook_review", "tabular_review"):
+        assert records[name]["mcpCallable"] is True
+        assert "mcp" in records[name]["surfaces"]
+        assert records[name]["inputSchema"]["type"] == "object"
+
+
 
 
 def test_cap_table_legacy_mutations_are_callable_map_entries_with_approval_metadata():

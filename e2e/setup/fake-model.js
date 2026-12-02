@@ -834,6 +834,17 @@ class UsageEmittingFakeChatModel extends FakeChatModel {
   }
 }
 
+function clearGraphFallbacks(targetGraph) {
+  for (const agentContext of targetGraph?.agentContexts?.values?.() ?? []) {
+    if (agentContext?.clientOptions && 'fallbacks' in agentContext.clientOptions) {
+      agentContext.clientOptions = { ...agentContext.clientOptions, fallbacks: undefined };
+    }
+  }
+  for (const executor of targetGraph?._subagentExecutors ?? []) {
+    clearGraphFallbacks(executor);
+  }
+}
+
 function overrideModel({
   graph,
   responses,
@@ -846,6 +857,9 @@ function overrideModel({
   resolveOnStream,
   modelCallbacks,
 }) {
+  /** Keyless mock runs must never fall through from FakeChatModel (especially
+   * ThrowingFakeChatModel on E2E_FORCED_ERROR) into live provider fallbacks. */
+  clearGraphFallbacks(graph);
   /** The shared mock profile enables approval HITL for its dedicated specs.
    * Detached subagents reject that run-level mode before executing, so the
    * credential-free activity scenario explicitly models a deployment with
@@ -2792,12 +2806,12 @@ function provisioningToolResponses({ text, toolNames }) {
     const command = Array.from({ length: 120 }, (_, index) => `printf 'line-${index}-☃\\n'`).join(
       '\n',
     );
-    const args =
-      codeTool.name === 'bash_tool'
-        ? { command }
-        : codeTool.name === 'execute_code'
-          ? { lang: 'bash', code: command }
-          : codeTool.args;
+    let args = codeTool.args;
+    if (codeTool.name === 'bash_tool') {
+      args = { command };
+    } else if (codeTool.name === 'execute_code') {
+      args = { lang: 'bash', code: command };
+    }
     return {
       responses: ['', `E2E highlighted code complete: ${highlightLabel}`],
       sleep: highlightLabel === 'cancel' ? HIGHLIGHT_CANCEL_CHUNK_DELAY_MS : SLOW_CHUNK_DELAY_MS,

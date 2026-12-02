@@ -45,12 +45,90 @@ export function createSessionMethods(mongoose: typeof import('mongoose')): {
 } {
   let sessionIndexesPromise: Promise<void> | null = null;
 
+  function isDuplicateIndexBuildError(error: unknown): boolean {
+    const candidate = error as { code?: number; message?: string } | null;
+    if (candidate?.code === 11000) {
+      return true;
+    }
+    const message = (candidate?.message ?? '').toLowerCase();
+    return message.includes('e11000') || message.includes('could not create unique index');
+  }
+
+  async function deduplicateSessionsForUniqueIndex(): Promise<void> {
+    const Session = mongoose.models.Session as typeof mongoose.models.Session & {
+      deleteMany?: (filter: Record<string, unknown>) => Promise<{ deletedCount?: number }>;
+      aggregate?: (
+        pipeline: Array<Record<string, unknown>>,
+      ) => Promise<Array<{ ids?: unknown[]; count?: number }>>;
+    };
+    if (typeof Session?.deleteMany !== 'function') {
+      return;
+    }
+
+    await Session.deleteMany({
+      $or: [
+        { expiration: { $lte: new Date() } },
+        { refreshTokenHash: { $exists: false } },
+        { refreshTokenHash: null },
+        { refreshTokenHash: '' },
+      ],
+    });
+
+    if (typeof Session.aggregate !== 'function') {
+      return;
+    }
+
+    const duplicateGroups = await Session.aggregate([
+      { $sort: { expiration: -1, _id: -1 } },
+      {
+        $group: {
+          _id: { user: '$user', refreshTokenHash: '$refreshTokenHash' },
+          ids: { $push: '$_id' },
+          count: { $sum: 1 },
+        },
+      },
+      { $match: { count: { $gt: 1 } } },
+    ]);
+
+    const duplicateIds = duplicateGroups.flatMap((group) =>
+      Array.isArray(group?.ids) ? group.ids.slice(1) : [],
+    );
+    if (duplicateIds.length > 0) {
+      const deleted = await Session.deleteMany({ _id: { $in: duplicateIds } });
+      logger.warn(
+        `[ensureSessionIndexes] Removed ${deleted?.deletedCount ?? duplicateIds.length} duplicate session row(s) blocking unique index`,
+      );
+    }
+  }
+
   function ensureSessionIndexes(): Promise<void> {
     if (!sessionIndexesPromise) {
-      sessionIndexesPromise = createIndexesWithRetry(mongoose.models.Session).catch((error) => {
-        sessionIndexesPromise = null;
-        throw error;
-      });
+      sessionIndexesPromise = createIndexesWithRetry(mongoose.models.Session).catch(
+        async (error) => {
+          if (!isDuplicateIndexBuildError(error)) {
+            sessionIndexesPromise = null;
+            throw error;
+          }
+          logger.warn(
+            '[ensureSessionIndexes] Duplicate session rows blocked unique index build; deduplicating and retrying',
+            error,
+          );
+          try {
+            await deduplicateSessionsForUniqueIndex();
+            await createIndexesWithRetry(mongoose.models.Session);
+          } catch (retryError) {
+            sessionIndexesPromise = null;
+            if (isDuplicateIndexBuildError(retryError)) {
+              logger.warn(
+                '[ensureSessionIndexes] Unique index build still blocked by concurrent duplicate rows; deferring to next session write',
+                retryError,
+              );
+              return;
+            }
+            throw retryError;
+          }
+        },
+      );
     }
     return sessionIndexesPromise;
   }

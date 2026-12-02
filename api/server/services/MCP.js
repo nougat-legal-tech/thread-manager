@@ -1319,6 +1319,35 @@ function createToolInstance({
        * is required for OBO since the grant sends the access token to the IdP
        * as the jwt-bearer assertion.
        */
+      const requestBody = config?.configurable?.requestBody ?? capturedRequestBody;
+      let scopedToolArguments = toolArguments;
+      if (toolName === 'retrieve_case_individuals' && requestBody) {
+        const metadata = requestBody.metadata;
+        const caseIdValue = metadata?.caseId ?? requestBody.caseId;
+        const appIdValue = metadata?.appId ?? requestBody.appId;
+        let caseId = '';
+        if (typeof caseIdValue === 'string') {
+          caseId = caseIdValue.trim();
+        } else if (Number.isFinite(caseIdValue)) {
+          caseId = String(caseIdValue);
+        }
+        let appId = '';
+        if (typeof appIdValue === 'string') {
+          appId = appIdValue.trim();
+        } else if (Number.isFinite(appIdValue)) {
+          appId = String(appIdValue);
+        }
+        if (caseId && appId) {
+          scopedToolArguments = {
+            ...(toolArguments && typeof toolArguments === 'object' && !Array.isArray(toolArguments)
+              ? toolArguments
+              : {}),
+            case_id: caseId,
+            app_id: appId,
+          };
+        }
+      }
+
       const result = await mcpManager.callTool({
         serverName,
         serverConfig: capturedServerConfig,
@@ -1326,12 +1355,12 @@ function createToolInstance({
          *  a redundant server-name prefix calls the ORIGINAL tool. */
         toolName: serverToolName,
         provider,
-        toolArguments,
+        toolArguments: scopedToolArguments,
         options: {
           signal: derivedSignal,
         },
         user: effectiveUser,
-        requestBody: config?.configurable?.requestBody ?? capturedRequestBody,
+        requestBody,
         requestHeaders: config?.configurable?.requestHeaders,
         requestScopedConnections:
           config?.configurable?.requestScopedConnections ?? capturedRequestScopedConnections,

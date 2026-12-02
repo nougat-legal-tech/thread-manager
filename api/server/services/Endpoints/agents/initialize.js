@@ -83,6 +83,7 @@ const {
   enrichLoadedToolsWithAgentContext,
 } = require('./skillDeps');
 const { loadToolsAfterMeetingAuthorization } = require('./meetingToolLoadBoundary');
+const { addMeetingCallableTools } = require('./meetingCallableTools');
 const {
   loadCodeApiKey,
   provisionToCodeEnv,
@@ -616,6 +617,11 @@ const initializeClientWithProvider = async ({
     requestConversationPromise,
     toolRoleGrantsPromise,
   ]);
+  addMeetingCallableTools(
+    primaryAgent,
+    runtimeRequestBody,
+    Boolean(req.get?.('x-vienna-meeting-retention')),
+  );
   /** Preserve the owner-scoped fallback for loaders that share this request. */
   req.resolvedConversation = requestConversation;
   const codeEnvironmentDecision = resolveConversationCodeEnvironmentDecision({

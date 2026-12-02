@@ -59,6 +59,23 @@ _EPONA_CHAT_RUN_TOOL_GUIDANCE = [
 _CHAT_RUN_TOOL_GUIDANCE = [
     *_EPONA_CHAT_RUN_TOOL_GUIDANCE,
     {
+        "name": "retrieve_public_docket_records",
+        "operationIds": ["retrieve-public-docket-records"],
+        "appIds": ["1", "2"],
+        "requiredInputs": ["docketId"],
+        "mcpCallable": True,
+        "mutatesState": False,
+        "requiresCaseId": False,
+        "trustedScopeBindings": {"app_id": "appId"},
+        "surfaces": ["intent_handler", "chat_proxy", "mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
+        "invocationGuidance": (
+            "Use the exact numeric CourtListener docket ID returned by a public docket search. "
+            "This read-only lookup returns public entries only and never purchases PACER documents. "
+            "Pass appId from the trusted meeting context and request only the page needed."
+        ),
+    },
+    {
         "name": "join_meeting",
         "operationIds": ["join_meeting"],
         "appIds": ["1", "2", "3", "4", "5"],
@@ -84,6 +101,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "requiredInputs": ["session_id", "action"],
         "mutatesState": True,
         "sendsExternalMessage": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Control only a meeting session returned to this authenticated user by join_meeting or explicitly "
             "selected in the UI. Use pause-transcription, resume-transcription, mute-speech, resume-speech, "
@@ -95,6 +115,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["retrieve-company-details"],
         "requiredInputs": ["caseId", "appId"],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Read the company profile for the authenticated SeriesAI caseId and appId scope. "
             "Returns the company details and the existing email/Slack summary fields."
@@ -105,6 +128,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["retrieve-cap-table"],
         "requiredInputs": ["caseId", "appId"],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Read the cap table for the authenticated SeriesAI caseId and appId scope. "
             "Returns company ownership entries and summary fields."
@@ -115,6 +141,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["list-clio-matters"],
         "requiredInputs": [],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": "List only matters visible to the authenticated user's connected Clio Manage account.",
     },
     {
@@ -122,6 +151,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["list-relativity-workspaces"],
         "requiredInputs": [],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "List only workspaces visible to the authenticated user's connected RelativityOne account."
         ),
@@ -131,6 +163,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["search-relativity-documents"],
         "requiredInputs": ["workspaceArtifactId", "condition"],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Use only a workspaceArtifactId selected from the connected RelativityOne account; never invent one."
         ),
@@ -140,6 +175,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["get-relativity-document"],
         "requiredInputs": ["workspaceArtifactId", "documentArtifactId"],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Retrieve only the explicitly selected RelativityOne workspace and document artifact IDs."
         ),
@@ -149,6 +187,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["search-imanage-documents"],
         "requiredInputs": ["libraryId", "query"],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Search only the connected iManage Work library identified by the user or prior tool result."
         ),
@@ -158,6 +199,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["search-sharepoint-documents"],
         "requiredInputs": ["query"],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Search documents across every SharePoint library the user's connected account can read. "
             "Pass the user's words as query. Read-only."
@@ -168,6 +212,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["search-sharepoint-sites"],
         "requiredInputs": [],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": "List or search SharePoint sites the user's connected account can read. Read-only.",
     },
     {
@@ -175,7 +222,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["list-sharepoint-site-drives"],
         "requiredInputs": ["siteId"],
         "mutatesState": False,
-        "surfaces": ["chat_proxy"],
+        "mcpCallable": True,
+        "surfaces": ["chat_proxy", "mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "inputSchemasBySurface": {
             "chat_proxy": {
                 "type": "object",
@@ -196,7 +245,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["list-sharepoint-drive-children"],
         "requiredInputs": ["driveId"],
         "mutatesState": False,
-        "surfaces": ["chat_proxy"],
+        "mcpCallable": True,
+        "surfaces": ["chat_proxy", "mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "inputSchemasBySurface": {
             "chat_proxy": {
                 "type": "object",
@@ -327,6 +378,10 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "name": "retrieve_case_billing_summary",
         "operationIds": ["retrieve-case-billing-summary"],
         "requiredInputs": ["caseId"],
+        "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": "Always pass caseId when retrieving a case billing summary.",
     },
     {
@@ -353,6 +408,10 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "name": "list_legal_team_members",
         "operationIds": ["list-legal-team-members"],
         "requiredInputs": [],
+        "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": "Use this to list members of a legal team.",
     },
     {
@@ -360,6 +419,9 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["whatsapp-messages"],
         "requiredInputs": [],
         "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Read recent messages from the authenticated app's connected WhatsApp account without requiring a case. "
             "If a case is named, use only that authorized case. Account reads include unassociated messages and "
@@ -419,6 +481,10 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "name": "list_case_signatures",
         "operationIds": ["list-case-signatures"],
         "requiredInputs": ["caseId"],
+        "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Always pass caseId. Pass app_id when the case may exist in more than one practice area so authorization "
             "and results use the intended app scope."
@@ -428,6 +494,10 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "name": "list_organization_signatures",
         "operationIds": ["list-organization-signatures"],
         "requiredInputs": ["organizationId"],
+        "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
             "Use this for organization/team workspace signature queues. "
             "Always pass the exact organizationId from context. "
@@ -440,6 +510,10 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "name": "get_signature_request_detail",
         "operationIds": ["get-signature-request-detail"],
         "requiredInputs": [],
+        "mutatesState": False,
+        "mcpCallable": True,
+        "surfaces": ["mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": "Use this when the user identifies a concrete signature request to inspect.",
     },
     {
@@ -512,6 +586,34 @@ _CHAT_RUN_TOOL_GUIDANCE = [
             "Use only after the exact job is reported completed for an authorized Vienna company case. "
             "Return only the private PPTX/PDF download URLs provided by the service; never claim artifacts exist "
             "unless this operation returns them."
+        ),
+    },
+    {
+        "name": "playbook_review",
+        "operationIds": ["playbook-review"],
+        "requiredInputs": ["caseId", "documentText"],
+        "mcpCallable": True,
+        "mutatesState": False,
+        "surfaces": ["chat_proxy", "chat_run", "mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
+        "invocationGuidance": (
+            "Evaluate only the supplied or selected document against the selected legal playbook positions. "
+            "Use the exact caseId from trusted meeting context. Supply documentText or a case-scoped documentId; "
+            "never invent source text or present a review as legal advice."
+        ),
+    },
+    {
+        "name": "tabular_review",
+        "operationIds": ["tabular-review"],
+        "requiredInputs": ["caseId", "documents", "columns"],
+        "mcpCallable": True,
+        "mutatesState": False,
+        "surfaces": ["chat_proxy", "chat_run", "mcp"],
+        "metadataStatus": "shared_authenticated_mcp",
+        "invocationGuidance": (
+            "Compare only the selected case documents and requested review columns. Use the exact caseId from "
+            "trusted meeting context, preserve per-cell source evidence, and identify unavailable sources instead "
+            "of silently omitting them."
         ),
     },
 ]
@@ -951,6 +1053,22 @@ MCP_FUNCTION_METADATA: dict[str, dict[str, Any]] = {
         "list_seriesai_upcoming_campaigns",
         "list_seriesai_marketing_automations",
     )
+}
+
+MCP_FUNCTION_METADATA["retrieve_public_docket_records"] = {
+    "operationIds": ["retrieve-public-docket-records"],
+    "surfaces": ["intent_handler", "chat_proxy"],
+    "appIds": ["1", "2"],
+    "requiresCaseId": False,
+    "trustedScopeBindings": {"app_id": "appId"},
+    "mutatesState": False,
+    "sendsExternalMessage": False,
+    "startsAsyncWorkflow": False,
+    "invocationGuidance": (
+        "Use the exact numeric CourtListener docket ID returned by a public docket search. "
+        "This operation reads public entries only and never purchases PACER documents. "
+        "Keep paging only as far as requested; do not imply unreturned pages were reviewed."
+    ),
 }
 
 MCP_FUNCTION_METADATA["void_signature_request"] = {
@@ -1534,6 +1652,34 @@ MCP_FUNCTION_METADATA["update_user_hourly_rate"] = {
 }
 
 MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
+    "retrieve_public_docket_records": (
+        {
+            "name": "retrieve_public_docket_records",
+            "operationId": "retrieve-public-docket-records",
+            "surfaces": ["intent_handler", "chat_proxy"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2"],
+            "requiresCaseId": False,
+            "trustedScopeBindings": {"app_id": "appId"},
+            "mutatesState": False,
+            "argumentBindings": {"docketId": "docket_id", "page": "page"},
+            "inputSchemasBySurface": {
+                "intent_handler": {
+                    "type": "object",
+                    "properties": {
+                        "docketId": {"type": "string", "pattern": "^[0-9]+$"},
+                        "page": {"type": "integer", "minimum": 1, "maximum": 10000},
+                    },
+                    "required": ["docketId"],
+                    "additionalProperties": False,
+                }
+            },
+            "invocationGuidance": (
+                "Map the selected numeric docketId to docket_id and preserve an optional page. "
+                "The caller app scope is trusted; do not accept a model-selected PACER purchase."
+            ),
+        },
+    ),
     "edit_case_action_items": (
         {
             "name": "edit_company_action_items",
@@ -2207,6 +2353,10 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                         "caseId": {"type": "string"},
                         "documentType": {"type": "string"},
                         "support": {"type": "string"},
+                        "motion_type": {"type": "string"},
+                        "date": {"type": "string", "format": "date"},
+                        "includeExactDiscoveryQuotes": {"type": "boolean"},
+                        "discoveryFileIds": {"type": "array", "items": {"type": "string"}},
                     },
                     "required": ["appId", "userId", "caseId", "documentType", "support"],
                 }
@@ -2216,6 +2366,40 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 "motionType when a separate motion_type is not supplied, while preserving documentType. Django "
                 "authenticates the caller, enforces staff access, and binds the case to the authenticated user."
             ),
+        },
+        {
+            "name": "lawsuit_generation",
+            "operationId": "generate-lawsuit",
+            "surfaces": ["intent_handler"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2"],
+            "requiresCaseId": True,
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "argumentBindings": {"documentType": "document_type"},
+            "invocationGuidance": (
+                "This is the legacy IntentHandler action name for the same start_lawsuit_generation operation. "
+                "Preserve the explicitly selected documentType and supporting context, plus optional date and "
+                "discovery settings. Execution must use the authenticated Django endpoint, which enforces staff "
+                "access and stamps delivery to the authenticated channel; never accept a caller-selected recipient."
+            ),
+            "inputSchemasBySurface": {
+                "intent_handler": {
+                    "type": "object",
+                    "properties": {
+                        "appId": {"type": "string"},
+                        "userId": {"type": "string"},
+                        "caseId": {"type": "string"},
+                        "documentType": {"type": "string"},
+                        "support": {"type": "string"},
+                        "motion_type": {"type": "string"},
+                        "date": {"type": "string", "format": "date"},
+                        "includeExactDiscoveryQuotes": {"type": "boolean"},
+                        "discoveryFileIds": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["appId", "userId", "caseId", "documentType", "support"],
+                    "additionalProperties": False,
+                }
+            },
         },
     ),
     "update_action_item": (
@@ -2359,10 +2543,9 @@ _ADDITIONAL_INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
     (
         "retrieve_public_docket_records",
         "case_management",
-        "Read public CourtListener docket-entry metadata by numeric docket ID, including for cases not linked to the "
-        "workspace.",
-        (),
-        ("intent_handler",),
+        "Read public CourtListener docket-entry records by numeric docket ID without purchasing PACER documents.",
+        ("1", "2"),
+        ("intent_handler", "chat_proxy"),
     ),
     (
         "seriesai_campaign_read_refusal",

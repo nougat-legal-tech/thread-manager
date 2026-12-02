@@ -707,6 +707,11 @@ function tryBindReplay({ graph, agents, text, messages, conversationId, modelCal
     tools: agents?.[0]?.tools ?? [],
   });
   state.ledger.toolsBound = model.boundToolNames ?? [];
+  for (const agentContext of graph?.agentContexts?.values?.() ?? []) {
+    if (agentContext?.clientOptions && 'fallbacks' in agentContext.clientOptions) {
+      agentContext.clientOptions = { ...agentContext.clientOptions, fallbacks: undefined };
+    }
+  }
   graph.overrideModel = model;
   /** `graph.overrideModel` is not inherited by child executors, so a fixture
    * recording a subagent call — record mode captures child invocations, since
