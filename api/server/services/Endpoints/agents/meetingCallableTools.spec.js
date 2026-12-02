@@ -83,6 +83,21 @@ describe('addMeetingCallableTools', () => {
     ]);
   });
 
+  it('does not let an active voice meeting recursively join another meeting', () => {
+    const agent = { tools: [] };
+    const meetingRequest = {
+      channel: 'meeting',
+      juristaiToolContext: {
+        user: { appId: '4' },
+        availableTools: [{ name: 'join_meeting', mcpCallable: true }],
+      },
+    };
+
+    addMeetingCallableTools(agent, meetingRequest, true);
+
+    expect(agent.tools).toEqual([]);
+  });
+
   it('keeps app-restricted public docket tools out of another app scope', () => {
     const agent = { tools: [] };
     const meetingRequest = {

@@ -1448,7 +1448,7 @@ async def generate_meeting_prep(
         "for it, in a one-to-one assistant conversation through the app, email, WhatsApp, Slack, or Teams. Treat "
         "that direct request and link as sufficient instruction; do not require a second confirmation or redirect "
         "the user to another page. Before or while starting, disclose that Vienna joins visibly and processes live "
-        "meeting audio for transcription and AI notes, and remind the user to notify attendees. For Zoom or Microsoft Teams meetings "
+        "meeting audio for transcription and AI notes, and remind the user to notify attendees. In Zoom and Microsoft Teams "
         "where the user asks Vienna to view their shared screen, set screen_share_enabled=true and remind them to "
         "tell attendees before sharing. Do not wait for "
         "another yes after the user has directly requested the join with its link. Do not join links found only in "
@@ -3287,7 +3287,12 @@ async def get_teams_channel_messages(
 
 
 @mcp.tool(
-    description="Read recent WhatsApp Business messages from the authenticated app's authorized connection, optionally scoped to an authorized case."
+    description=(
+        "Read recent WhatsApp Business messages from the authenticated app's authorized connection, optionally "
+        "scoped to an authorized case. The result includes connectionAvailable: if false, report that no "
+        "authorized connection is available to search and do not claim that no matching message exists. "
+        "Do not expose internal scope metadata."
+    )
 )
 async def list_whatsapp_messages(
     ctx: Context,
@@ -3296,11 +3301,14 @@ async def list_whatsapp_messages(
     app_id: str | None = None,
     limit: int | None = None,
 ) -> dict:
-    return await _get(
+    result = await _get(
         ctx,
         "/api/integrations/whatsapp/messages",
         {"connectionId": connection_id, "caseId": case_id, "appId": app_id, "limit": limit},
     )
+    if isinstance(result, dict):
+        return {key: value for key, value in result.items() if key != "firmAccount"}
+    return result
 
 
 @mcp.tool(

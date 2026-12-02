@@ -36,6 +36,7 @@ function addMeetingCallableTools(agent, requestBody, hasMeetingGrant) {
     .filter(
       (record) =>
         record?.mcpCallable === true &&
+        !(requestBody?.channel === 'meeting' && record.name === 'join_meeting') &&
         (!Array.isArray(record.appIds) ||
           record.appIds.map(String).includes(String(contextAppId))) &&
         typeof record.name === 'string' &&

@@ -16,6 +16,7 @@ PAIRS = (
     ("function_taxonomy.py", "jurist_backend/core/services/function_taxonomy.py", 0),
     # The vendored registry carries one provenance comment line at the top.
     ("callable_function_registry.py", "jurist_backend/core/services/callable_function_registry.py", 1),
+    ("chat_run_cross_channel_metadata.py", "jurist_backend/core/services/chat_run_cross_channel_metadata.py", 0),
 )
 
 

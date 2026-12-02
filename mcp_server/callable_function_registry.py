@@ -23,6 +23,14 @@ except ModuleNotFoundError:  # Vendored into the Chatbot MCP sidecar beside func
         from function_taxonomy import browse_function_map
         from function_taxonomy import categorize_function_name
 
+try:
+    from jurist_backend.core.services.chat_run_cross_channel_metadata import CHAT_RUN_CROSS_CHANNEL_MCP_METADATA
+except ModuleNotFoundError:  # Vendored into the Chatbot MCP sidecar beside this registry.
+    try:
+        from mcp_server.chat_run_cross_channel_metadata import CHAT_RUN_CROSS_CHANNEL_MCP_METADATA
+    except ModuleNotFoundError:
+        from chat_run_cross_channel_metadata import CHAT_RUN_CROSS_CHANNEL_MCP_METADATA
+
 _EPONA_CHAT_RUN_TOOL_GUIDANCE = [
     {
         "name": "list_epona_matters",
@@ -58,6 +66,19 @@ _EPONA_CHAT_RUN_TOOL_GUIDANCE = [
 
 _CHAT_RUN_TOOL_GUIDANCE = [
     *_EPONA_CHAT_RUN_TOOL_GUIDANCE,
+    {
+        "name": "retrieve_my_cases",
+        "operationIds": ["list-my-cases"],
+        "appIds": ["1", "2"],
+        "requiredInputs": [],
+        "mutatesState": False,
+        "mcpCallable": True,
+        "invocationGuidance": (
+            "List only cases authorized for the authenticated user; pass resultLimit 100 to cover a large case list. "
+            "Use this to resolve a spoken case reference; "
+            "never expose identifiers. If more than one case matches, ask which one before reading its docket."
+        ),
+    },
     {
         "name": "retrieve_public_docket_records",
         "operationIds": ["retrieve-public-docket-records"],
@@ -336,13 +357,22 @@ _CHAT_RUN_TOOL_GUIDANCE = [
     {
         "name": "retrieve_case_timeline",
         "operationIds": ["list-case-timeline"],
-        "requiredInputs": ["caseId"],
-        "invocationGuidance": "Always pass caseId when listing case timeline entries.",
+        "appIds": ["1", "2"],
+        "requiredInputs": ["caseId", "appId"],
+        "allowCaseSelection": True,
+        "mutatesState": False,
+        "invocationGuidance": (
+            "Use only for official filed court events. Pass caseId and appId from the authenticated case context "
+            "or an exact matching case returned by retrieve_my_cases. Request resultLimit 5 for recent entries; "
+            "if the case is ambiguous, ask before calling."
+        ),
     },
     {
         "name": "retrieve_latest_docket_entry",
         "operationIds": ["get-latest-docket-entry"],
+        "appIds": ["1", "2"],
         "requiredInputs": ["caseId", "appId"],
+        "allowCaseSelection": True,
         "invocationGuidance": (
             "Always pass the exact caseId and appId from the authorized case context "
             "when fetching the latest docket entry."
@@ -2981,11 +3011,67 @@ def get_function_record(identifier: Any) -> dict[str, Any]:
 
 
 def chat_run_tool_records(app_id: Any = None) -> list[dict[str, Any]]:
-    """Return fresh records visible in a chat-run context for the product scope."""
+    """Return fresh records visible in a chat-run context for the product scope.
+
+    Include exact cross-channel MCP mappings and MCP executors whose canonical
+    registry has explicit mutation metadata. The MCP server remains the source
+    of schemas; this projection supplies the meeting/chat policy metadata needed
+    to decide whether an authenticated run may load those registered executors.
+    """
     normalized_app_id = str(app_id or "").strip()
+    records = {name: deepcopy(record) for name, record in FUNCTION_REGISTRY.items()}
+    for name, metadata in CHAT_RUN_CROSS_CHANNEL_MCP_METADATA.items():
+        record = records.get(name)
+        if record is None:
+            record = {
+                "functionId": name,
+                "name": name,
+                "categoryId": categorize_function_name(name),
+                "appIds": tuple(metadata.get("appIds", ())),
+                "metadataStatus": "shared_chatproxy_mcp",
+                "surfaces": ["chat_proxy", "intent_handler"],
+            }
+            records[name] = record
+        record.update(deepcopy(metadata))
+        record["mcpCallable"] = True
+        record["surfaces"] = list(
+            dict.fromkeys([*(record.get("surfaces") or []), "chat_proxy", "intent_handler", "mcp", "chat_run"])
+        )
+        record["metadataStatus"] = "shared_chatproxy_mcp"
+
+    for name, metadata in MCP_FUNCTION_METADATA.items():
+        mutation_state = metadata.get("mutatesState")
+        if not isinstance(mutation_state, bool):
+            continue
+        record = records.get(name)
+        if record is None:
+            app_ids = metadata.get("appIds")
+            if not app_ids and name.startswith(("get_seriesai_", "list_seriesai_")):
+                app_ids = ["3", "4", "5"]
+            record = {
+                "functionId": name,
+                "name": name,
+                "categoryId": categorize_function_name(name),
+                "appIds": tuple(app_ids or ()),
+                "requiredInputs": ["caseId"] if metadata.get("requiresCaseId") is True else [],
+                "mcpCallable": True,
+                "metadataStatus": "shared_authenticated_mcp",
+                "surfaces": ["mcp", "chat_run"],
+            }
+            records[name] = record
+        record.update(deepcopy(metadata))
+        record["mcpCallable"] = True
+        required_inputs = record.get("requiredInputs")
+        required_inputs = list(required_inputs) if isinstance(required_inputs, (list, tuple)) else []
+        if metadata.get("requiresCaseId") is True and "caseId" not in required_inputs:
+            required_inputs.append("caseId")
+        record["requiredInputs"] = required_inputs
+        record["surfaces"] = list(dict.fromkeys([*(record.get("surfaces") or []), "mcp", "chat_run"]))
+        record.setdefault("metadataStatus", "shared_authenticated_mcp")
+
     return [
-        {key: value for key, value in deepcopy(record).items() if key != "appIds"}
-        for record in FUNCTION_REGISTRY.values()
+        {key: value for key, value in record.items() if key != "appIds"}
+        for record in records.values()
         if not record["appIds"] or normalized_app_id in record["appIds"]
     ]
 
