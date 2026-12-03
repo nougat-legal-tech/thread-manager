@@ -623,6 +623,20 @@ def test_an_edit_is_committed_only_when_every_sent_field_reads_back(monkeypatch)
     assert _envelope(raised.value)["error"]["readback"] == "inconclusive"
 
 
+def test_an_assignment_is_committed_only_when_the_assignee_reads_back(monkeypatch):
+    body = {"assignedTo": ["vienna@nougat.law"]}
+    calls, _waits = _client_by_method(monkeypatch, _TIMEOUT, _ok({"assignedTo": ["Vienna@nougat.law"]}))
+    result = _run(server._post(object(), "/api/action-items/item-1/assign/", body))  # noqa: SLF001
+    assert result["readback"]["outcome"] == "committed"
+    assert calls[-1] == ("get", _ITEM)
+
+    # The old assignee may only mean the save is late, so it is not proof of failure.
+    _client_by_method(monkeypatch, _TIMEOUT, _ok({"assignedTo": ["user-1"]}))
+    with pytest.raises(httpx.ReadTimeout) as raised:
+        _run(server._post(object(), "/api/action-items/item-1/assign/", body))  # noqa: SLF001
+    assert _envelope(raised.value)["error"]["readback"] == "inconclusive"
+
+
 def test_an_edit_with_no_comparable_field_stays_unknown(monkeypatch):
     _client_by_method(monkeypatch, _TIMEOUT, _ok({"suggestedDueDate": "2026-12-01"}))
     with pytest.raises(httpx.ReadTimeout) as raised:
@@ -656,7 +670,7 @@ def test_a_case_date_delete_is_settled_by_whether_the_date_still_exists(monkeypa
     ("helper", "path"),
     [
         ("_post", "/api/action-items/"),  # a create without a caseId cannot be read back
-        ("_post", "/api/action-items/item-1/assign/"),
+        ("_post", "/api/action-items/item-1/assign/"),  # no assignee sent, so nothing to compare
         ("_post", "/api/core/thing/"),
     ],
 )

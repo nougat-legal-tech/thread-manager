@@ -544,8 +544,8 @@ def _retry_delay_seconds(envelope: dict[str, Any]) -> float | None:
 #   committed     -> the call returns the resource, with a note saying so;
 #   not_committed -> the failure stands, but as "nothing changed";
 #   inconclusive  -> the failure stays unknown_outcome, as before.
-# Only id-addressed writes that set a state are listed (complete, edit,
-# delete). Applying one of them twice ends in the same state, so even a
+# Only id-addressed writes that set a state are listed (complete, assign,
+# edit, delete). Applying one of them twice ends in the same state, so even a
 # write that lands after the readback cannot be doubled by a re-send.
 #
 # Creates: the sidecar picks the new item's id itself (Django has accepted a
@@ -559,6 +559,7 @@ def _retry_delay_seconds(envelope: dict[str, Any]) -> float | None:
 
 _READBACK_DELAY_SECONDS = float(os.getenv("MCP_READBACK_DELAY_SECONDS", "1.0"))
 _ACTION_ITEM_COMPLETE = re.compile(r"^/api/core/action-items/(?P<item>[^/]+)/complete/$")
+_ACTION_ITEM_ASSIGN = re.compile(r"^/api/core/action-items/(?P<item>[^/]+)/assign/$")
 _ACTION_ITEM_DETAIL = re.compile(r"^/api/core/action-items/(?P<item>[^/]+)/$")
 _CASE_DATE_DETAIL = re.compile(r"^/api/core/case-important-dates/(?P<case>[^/]+)/(?P<date>[^/]+)/$")
 _ACTION_ITEM_COMPARED_FIELDS = ("title", "description", "status", "priority")
@@ -640,6 +641,21 @@ def _readback_for(  # noqa: C901, PLR0911 - explicit endpoint/path matrix
             return ("committed" if resource["completed"] is True else "not_committed"), resource
 
         return completed
+    if verb == "POST" and (match := _ACTION_ITEM_ASSIGN.match(path)):
+        target = f"/api/core/action-items/{match['item']}/"
+        wanted = {str(value).casefold() for value in (body or {}).get("assignedTo") or []}
+        if not wanted:
+            return None
+
+        async def assigned() -> tuple[str, Any]:
+            status, resource = await read(target)
+            if status != 200 or not isinstance(resource, dict):
+                return "inconclusive", None
+            found = {str(value).casefold() for value in resource.get("assignedTo") or []}
+            # A mismatch proves nothing: the save may be late, or an email may be stored as a user id.
+            return ("committed" if found == wanted else "inconclusive"), resource
+
+        return assigned
     if verb == "PATCH" and _ACTION_ITEM_DETAIL.match(path):
 
         async def edited_item() -> tuple[str, Any]:
