@@ -116,6 +116,27 @@ describe('addMeetingCallableTools', () => {
         'search_imanage_documents_mcp_juristai-django',
       ]),
     );
+
+    const actionOperationIds = new Set(
+      Object.values(actionSpec.paths)
+        .flatMap((methods) => Object.values(methods))
+        .map((operation) => operation.operationId),
+    );
+    // These previously missing channel actions now have authenticated
+    // Django Action executors and must remain available during meeting runs.
+    for (const operationId of [
+      'generate-pitch-deck',
+      'get-pitch-deck-job-status',
+      'get-pitch-deck-job-result',
+      'create-knowledge-record-proposal',
+      'create-negotiation-memory-proposal',
+      'list-clio-matter-documents',
+      'list-clio-document-versions',
+      'import-clio-version',
+      'refresh-clio-import',
+    ]) {
+      expect(actionOperationIds.has(operationId)).toBe(true);
+    }
   });
 
   it('does not let an active voice meeting recursively join another meeting', () => {

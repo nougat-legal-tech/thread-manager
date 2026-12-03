@@ -17,15 +17,15 @@ SPEC.loader.exec_module(server)
 @pytest.mark.parametrize(
     ("tool", "args", "kwargs"),
     [
-        (server.precedent_query, (object(), "query", "case-1", "4"), {}),
+        (server.precedent_query, (object(), "query", "4", "case-1"), {}),
         (server.recommended_filings, (object(), "case-1"), {"app_id": "4"}),
         (server.procedural_posture, (object(), "case-1"), {"app_id": "4"}),
         (server.check_docket_updates, (object(), "case-1"), {"app_id": "4"}),
         (server.templatize_motion_template, (object(), "case-1", {}, "4"), {}),
         (server.delete_motion_template, (object(), "side", "stage", "slug", "4"), {}),
         (server.generate_motion, (object(), "case-1", "motion"), {"app_id": "4"}),
-        (server.demand_letter, (object(),), {"app_id": "4"}),
-        (server.generate_lawsuit, (object(), "case-1"), {"app_id": "4"}),
+        (server.demand_letter, (object(), "case-1", "Pat", ["1 Main St"], "Sam", ["2 Oak St"]), {"app_id": "4"}),
+        (server.generate_lawsuit, (object(), "case-1", "complaint"), {"app_id": "4"}),
         (server.adversarial, (object(), "case-1"), {"app_id": "4"}),
         (server.deep_research, (object(), "case-1"), {"app_id": "4"}),
         (

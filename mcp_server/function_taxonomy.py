@@ -115,6 +115,11 @@ _FUNCTION_CATEGORY_OVERRIDES = {
     "edit_case_important_dates": "scheduling",
     # One-time future check-backs are scheduled follow-ups.
     "check_back": "scheduling",
+    # Personal Vienna settings and built-in scheduled jobs.
+    "get_vienna_preferences": "scheduling",
+    "manage_vienna_preference": "scheduling",
+    "suggest_vienna_preference": "scheduling",
+    "manage_vienna_default_job": "scheduling",
     # Firm procedures the assistant reads before a task (skill store).
     "skills_list": "documents_research",
     "read_skill": "documents_research",

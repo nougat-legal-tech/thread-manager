@@ -6378,6 +6378,113 @@
         },
         "x-llm-callable": true
       }
+    },
+    "/api/core/knowledge-records": {
+      "post": {
+        "operationId": "create-knowledge-record-proposal",
+        "tags": ["llm-tools"],
+        "summary": "Create a source-linked knowledge record proposal.",
+        "description": "Extract authorized conversation sources into a pending knowledge-record proposal for review and approval before commit.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["appId", "scopeType", "scopeId", "sources", "idempotencyKey"],
+                "properties": {
+                  "appId": {
+                    "type": "string",
+                    "enum": ["1", "2", "3", "4", "5"]
+                  },
+                  "scopeType": {
+                    "type": "string",
+                    "enum": ["matter", "company", "account"]
+                  },
+                  "scopeId": {
+                    "type": "string"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": ["sourceId", "text"],
+                      "properties": {
+                        "sourceId": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "metadata": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  },
+                  "idempotencyKey": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": ["extract"],
+                    "default": "extract"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Proposal created and awaiting approval.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "404": {
+            "description": "Scope is not accessible."
+          }
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {

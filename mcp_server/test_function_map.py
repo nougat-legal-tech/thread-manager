@@ -699,7 +699,6 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
         "documents_research": {
             "document_amendment_request",
             "document_generation_request",
-            "lawsuit_generation",
             "strategic_digest",
         },
         "communications": {
@@ -733,6 +732,11 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
         inventory_category = _run_immediate(server.browse_function_map(object(), category_id))
         inventory_records = {record["name"]: record for record in inventory_category["functions"]}
         assert expected_names <= inventory_records.keys()
+        if category_id == "documents_research":
+            # The old name belongs to its MCP tool now: an alias there, not a second row.
+            assert "lawsuit_generation" not in inventory_records
+            aliases = inventory_records["generate_lawsuit"]["callerAliases"]
+            assert "lawsuit_generation" in {alias["name"] for alias in aliases}
         for name in expected_names:
             record = inventory_records[name]
             assert "intent_handler" in record["surfaces"]
