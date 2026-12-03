@@ -1,4 +1,18 @@
 const { addMeetingCallableTools } = require('./meetingCallableTools');
+const fs = require('fs');
+const path = require('path');
+const { actionDelimiter } = require('librechat-data-provider');
+
+const actionSpec = JSON.parse(
+  fs.readFileSync(
+    path.resolve(__dirname, '../../../../../config/juristai-agent-action-spec.json'),
+    'utf8',
+  ),
+);
+const configuredActionTools = Object.values(actionSpec.paths)
+  .flatMap((methods) => Object.values(methods))
+  .filter((operation) => typeof operation.operationId === 'string')
+  .map((operation) => `${operation.operationId}${actionDelimiter}api_dev_juristai_org`);
 
 describe('addMeetingCallableTools', () => {
   const requestBody = {
@@ -81,6 +95,27 @@ describe('addMeetingCallableTools', () => {
       'search_imanage_documents_mcp_juristai-django',
       'control_meeting_session_mcp_juristai-django',
     ]);
+  });
+
+  it('preserves every configured OpenAPI Action tool when adding meeting MCP tools', () => {
+    const agent = { tools: configuredActionTools };
+    const meetingRequest = {
+      channel: 'meeting',
+      juristaiToolContext: {
+        user: { appId: '4' },
+        availableTools: [{ name: 'search_imanage_documents', mcpCallable: true }],
+      },
+    };
+
+    addMeetingCallableTools(agent, meetingRequest, true);
+
+    expect(agent.tools).toHaveLength(configuredActionTools.length + 1);
+    expect(agent.tools).toEqual(
+      expect.arrayContaining([
+        ...configuredActionTools,
+        'search_imanage_documents_mcp_juristai-django',
+      ]),
+    );
   });
 
   it('does not let an active voice meeting recursively join another meeting', () => {

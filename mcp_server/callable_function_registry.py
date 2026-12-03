@@ -1119,6 +1119,7 @@ MCP_FUNCTION_METADATA["void_signature_request"] = {
 MCP_FUNCTION_METADATA["join_meeting"] = {
     "trustedScopeBindings": {"app_id": "appId"},
     "requiresCaseId": False,
+    "requiredInputs": ["meeting_url"],
     "mutatesState": True,
     "sendsExternalMessage": False,
     "startsAsyncWorkflow": False,
@@ -2367,7 +2368,11 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "appIds": ["1", "2"],
             "requiresCaseId": True,
             "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
-            "argumentBindings": {"documentType": "document_type"},
+            "argumentBindings": {
+                "documentType": "document_type",
+                "includeExactDiscoveryQuotes": "include_exact_discovery_quotes",
+                "discoveryFileIds": "discovery_file_ids",
+            },
             "invocationGuidance": (
                 "Start lawsuit drafting only for the authorized litigation case, using the explicit documentType "
                 "provided by the caller as the requested type. Preserve the user's supporting context. This starts "
@@ -2405,7 +2410,11 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "appIds": ["1", "2"],
             "requiresCaseId": True,
             "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
-            "argumentBindings": {"documentType": "document_type"},
+            "argumentBindings": {
+                "documentType": "document_type",
+                "includeExactDiscoveryQuotes": "include_exact_discovery_quotes",
+                "discoveryFileIds": "discovery_file_ids",
+            },
             "invocationGuidance": (
                 "This is the legacy IntentHandler action name for the same start_lawsuit_generation operation. "
                 "Preserve the explicitly selected documentType and supporting context, plus optional date and "
