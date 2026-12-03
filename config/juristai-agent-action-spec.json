@@ -3593,12 +3593,19 @@
             "in": "query",
             "name": "endAt",
             "required": true,
-            "schema": { "type": "string", "minLength": 1 }
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           {
             "in": "query",
             "name": "eventTypeId",
-            "schema": { "type": "string", "nullable": true, "minLength": 1 }
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "minLength": 1
+            }
           },
           {
             "in": "query",
@@ -3614,12 +3621,19 @@
             "in": "query",
             "name": "startAt",
             "required": true,
-            "schema": { "type": "string", "minLength": 1 }
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
           },
           {
             "in": "query",
             "name": "timeZone",
-            "schema": { "type": "string", "nullable": true, "minLength": 1 }
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "minLength": 1
+            }
           }
         ],
         "tags": ["llm-tools"],
@@ -5043,8 +5057,19 @@
         "summary": "List In-House legal requests.",
         "description": "List only the authenticated user's organization-scoped In-House legal requests.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
-        "responses": { "200": { "description": "In-House legal requests." } },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "In-House legal requests."
+          }
+        },
         "x-llm-callable": true
       },
       "post": {
@@ -5052,13 +5077,22 @@
         "summary": "Create an In-House legal request.",
         "description": "Create a new organization-scoped In-House legal request. Require the user's requested fields and never invent missing facts.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
-            "schema": { "type": "string" },
+            "schema": {
+              "type": "string"
+            },
             "description": "Stable key for this exact user-confirmed request; reuse it only when retrying the same request."
           }
         ],
@@ -5070,13 +5104,28 @@
                 "type": "object",
                 "required": ["subject", "description"],
                 "properties": {
-                  "subject": { "type": "string" },
-                  "description": { "type": "string" },
-                  "request_type": { "type": "string" },
-                  "business_unit": { "type": "string" },
-                  "desired_date": { "type": "string", "format": "date" },
-                  "urgency": { "type": "string" },
-                  "sensitivity": { "type": "string" },
+                  "subject": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "request_type": {
+                    "type": "string"
+                  },
+                  "business_unit": {
+                    "type": "string"
+                  },
+                  "desired_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "urgency": {
+                    "type": "string"
+                  },
+                  "sensitivity": {
+                    "type": "string"
+                  },
                   "source_channel": {
                     "type": "string",
                     "enum": ["web", "email", "slack", "microsoft_teams", "api"],
@@ -5086,13 +5135,19 @@
                     "type": "object",
                     "description": "Routing references only: slackChannelId, slackThreadTs, teamsConversationId, emailMessageId. Never message text."
                   },
-                  "requester_display": { "type": "string" }
+                  "requester_display": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "201": { "description": "Request created." } },
+        "responses": {
+          "201": {
+            "description": "Request created."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5102,16 +5157,30 @@
         "summary": "Read the AI triage of an In-House request.",
         "description": "Legal staff only. Returns the request with its AI triage suggestion (type, urgency, suggested owner, missing information questions, duplicates, summary) and status.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "request_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
-        "responses": { "200": { "description": "Request with AI triage." } },
+        "responses": {
+          "200": {
+            "description": "Request with AI triage."
+          }
+        },
         "x-llm-callable": true
       },
       "post": {
@@ -5119,13 +5188,23 @@
         "summary": "Run, apply, or dismiss the AI triage of an In-House request.",
         "description": "Legal staff only. Apply or dismiss only after the user confirms; pass any edits the user made as overrides.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "request_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "requestBody": {
@@ -5136,14 +5215,25 @@
                 "type": "object",
                 "required": ["action"],
                 "properties": {
-                  "action": { "type": "string", "enum": ["run", "apply", "dismiss"] },
+                  "action": {
+                    "type": "string",
+                    "enum": ["run", "apply", "dismiss"]
+                  },
                   "overrides": {
                     "type": "object",
                     "properties": {
-                      "request_type": { "type": "string" },
-                      "urgency": { "type": "string" },
-                      "business_unit": { "type": "string" },
-                      "suggested_owner_id": { "type": "string" }
+                      "request_type": {
+                        "type": "string"
+                      },
+                      "urgency": {
+                        "type": "string"
+                      },
+                      "business_unit": {
+                        "type": "string"
+                      },
+                      "suggested_owner_id": {
+                        "type": "string"
+                      }
                     }
                   }
                 }
@@ -5151,7 +5241,11 @@
             }
           }
         },
-        "responses": { "200": { "description": "Request with updated AI triage." } },
+        "responses": {
+          "200": {
+            "description": "Request with updated AI triage."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5161,17 +5255,30 @@
         "summary": "Search the organization's legal record.",
         "description": "Legal staff only. Returns citable obligations (clause, owner, due date), counsel review decisions, contracts and requests matching the question. Answer only from these records and cite each fact with its cite value.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "query",
             "name": "q",
             "required": true,
-            "schema": { "type": "string" },
+            "schema": {
+              "type": "string"
+            },
             "description": "The user's question or key terms."
           }
         ],
-        "responses": { "200": { "description": "Citable records." } },
+        "responses": {
+          "200": {
+            "description": "Citable records."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5181,8 +5288,19 @@
         "summary": "List In-House counterparties.",
         "description": "Legal staff only. Each counterparty (AI-grouped names) with its agreements, open obligations and requests.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
-        "responses": { "200": { "description": "Counterparties." } },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counterparties."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5192,8 +5310,19 @@
         "summary": "List In-House matters.",
         "description": "List only organization-scoped In-House matters.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
-        "responses": { "200": { "description": "In-House matters." } },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "In-House matters."
+          }
+        },
         "x-llm-callable": true
       },
       "post": {
@@ -5201,7 +5330,14 @@
         "summary": "Create an In-House matter.",
         "description": "Create an organization-scoped In-House matter after the user confirms the matter identity.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5210,19 +5346,37 @@
                 "type": "object",
                 "required": ["case_id", "matter_type"],
                 "properties": {
-                  "case_id": { "type": "string" },
-                  "matter_type": { "type": "string" },
-                  "legal_owner_id": { "type": "string" },
-                  "business_stakeholder_id": { "type": "string" },
-                  "business_unit": { "type": "string" },
-                  "priority": { "type": "string" },
-                  "risk": { "type": "string" }
+                  "case_id": {
+                    "type": "string"
+                  },
+                  "matter_type": {
+                    "type": "string"
+                  },
+                  "legal_owner_id": {
+                    "type": "string"
+                  },
+                  "business_stakeholder_id": {
+                    "type": "string"
+                  },
+                  "business_unit": {
+                    "type": "string"
+                  },
+                  "priority": {
+                    "type": "string"
+                  },
+                  "risk": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "201": { "description": "Matter created." } },
+        "responses": {
+          "201": {
+            "description": "Matter created."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5232,19 +5386,31 @@
         "summary": "Add an In-House request comment.",
         "description": "Add a user-visible comment to the selected organization-scoped request.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "request_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5254,12 +5420,23 @@
               "schema": {
                 "type": "object",
                 "required": ["body"],
-                "properties": { "body": { "type": "string" }, "is_internal": { "type": "boolean" } }
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "is_internal": {
+                    "type": "boolean"
+                  }
+                }
               }
             }
           }
         },
-        "responses": { "201": { "description": "Comment created." } },
+        "responses": {
+          "201": {
+            "description": "Comment created."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5269,19 +5446,31 @@
         "summary": "Transition an In-House request.",
         "description": "Transition the selected request only when the authenticated user has staff decision access and the requested status is explicit.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "request_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5291,12 +5480,20 @@
               "schema": {
                 "type": "object",
                 "required": ["status"],
-                "properties": { "status": { "type": "string" } }
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  }
+                }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Request transitioned." } },
+        "responses": {
+          "200": {
+            "description": "Request transitioned."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5306,8 +5503,19 @@
         "summary": "List In-House contracts.",
         "description": "List the authenticated organization's In-House contracts with status, counterparty, and current version.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
-        "responses": { "200": { "description": "OK." } },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          }
+        },
         "x-llm-callable": true
       },
       "post": {
@@ -5315,7 +5523,14 @@
         "summary": "Create an In-House contract.",
         "description": "Create an organization-scoped contract for an explicitly selected In-House matter.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5324,17 +5539,32 @@
                 "type": "object",
                 "required": ["counterparty", "contract_type"],
                 "properties": {
-                  "matter": { "type": "string", "format": "uuid" },
-                  "counterparty": { "type": "string" },
-                  "contract_type": { "type": "string" },
-                  "legal_owner_id": { "type": "string" },
-                  "business_owner_id": { "type": "string" }
+                  "matter": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "counterparty": {
+                    "type": "string"
+                  },
+                  "contract_type": {
+                    "type": "string"
+                  },
+                  "legal_owner_id": {
+                    "type": "string"
+                  },
+                  "business_owner_id": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "201": { "description": "Contract created." } },
+        "responses": {
+          "201": {
+            "description": "Contract created."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5344,13 +5574,23 @@
         "summary": "Upload an In-House contract version.",
         "description": "Record a source-backed contract version for the selected organization-scoped contract.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "contract_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "requestBody": {
@@ -5361,16 +5601,29 @@
                 "type": "object",
                 "required": ["content_hash", "filename", "storage_reference"],
                 "properties": {
-                  "content_hash": { "type": "string" },
-                  "filename": { "type": "string" },
-                  "storage_reference": { "type": "string" },
-                  "parent_version": { "type": "string", "format": "uuid" }
+                  "content_hash": {
+                    "type": "string"
+                  },
+                  "filename": {
+                    "type": "string"
+                  },
+                  "storage_reference": {
+                    "type": "string"
+                  },
+                  "parent_version": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "201": { "description": "Contract version created." } },
+        "responses": {
+          "201": {
+            "description": "Contract version created."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5380,8 +5633,19 @@
         "summary": "List In-House obligations.",
         "description": "List the authenticated organization's contract obligations with owner, due date, status, and source clause.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
-        "responses": { "200": { "description": "OK." } },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK."
+          }
+        },
         "x-llm-callable": true
       },
       "post": {
@@ -5389,7 +5653,14 @@
         "summary": "Create an In-House obligation.",
         "description": "Create an obligation only from an explicitly selected organization-scoped contract version.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5398,18 +5669,36 @@
                 "type": "object",
                 "required": ["contract_version", "obligation_type"],
                 "properties": {
-                  "contract_version": { "type": "string", "format": "uuid" },
-                  "owner_id": { "type": "string" },
-                  "obligation_type": { "type": "string" },
-                  "source_anchor": { "type": "object" },
-                  "trigger_rule": { "type": "object" },
-                  "due_date": { "type": "string", "format": "date" }
+                  "contract_version": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "owner_id": {
+                    "type": "string"
+                  },
+                  "obligation_type": {
+                    "type": "string"
+                  },
+                  "source_anchor": {
+                    "type": "object"
+                  },
+                  "trigger_rule": {
+                    "type": "object"
+                  },
+                  "due_date": {
+                    "type": "string",
+                    "format": "date"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "201": { "description": "Obligation created." } },
+        "responses": {
+          "201": {
+            "description": "Obligation created."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5419,16 +5708,30 @@
         "summary": "List approval workflows for an In-House contract.",
         "description": "List the selected contract's approval workflows and their sequential steps.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "contract_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
-        "responses": { "200": { "description": "OK." } },
+        "responses": {
+          "200": {
+            "description": "OK."
+          }
+        },
         "x-llm-callable": true
       },
       "post": {
@@ -5436,13 +5739,23 @@
         "summary": "Create an In-House approval workflow.",
         "description": "Create an approval workflow only for the selected organization-scoped contract and version.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "contract_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "requestBody": {
@@ -5453,14 +5766,26 @@
                 "type": "object",
                 "required": ["contract_version", "approver_ids"],
                 "properties": {
-                  "contract_version": { "type": "string", "format": "uuid" },
-                  "approver_ids": { "type": "array", "items": { "type": "string" } }
+                  "contract_version": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "approver_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "201": { "description": "Approval workflow created." } },
+        "responses": {
+          "201": {
+            "description": "Approval workflow created."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5470,11 +5795,29 @@
         "summary": "List In-House review findings.",
         "description": "List only the authenticated organization's findings for the explicitly identified In-House review run.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
-        "parameters": [
-          { "in": "path", "name": "run_id", "required": true, "schema": { "type": "string" } }
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
         ],
-        "responses": { "200": { "description": "Review findings." } },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Review findings."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5484,16 +5827,30 @@
         "summary": "Retrieve In-House review finding citations.",
         "description": "Retrieve stable organization-scoped source anchors for the explicitly identified finding; do not claim provider verification unless the returned source is available.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "finding_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
-        "responses": { "200": { "description": "Finding citations and source anchors." } },
+        "responses": {
+          "200": {
+            "description": "Finding citations and source anchors."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5503,19 +5860,31 @@
         "summary": "Record an In-House review finding decision.",
         "description": "Accept, reject, edit, or waive the explicitly identified finding only after an authorized legal reviewer confirms the decision.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "finding_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5530,13 +5899,19 @@
                     "type": "string",
                     "enum": ["accepted", "rejected", "edited", "waived"]
                   },
-                  "comment": { "type": "string" }
+                  "comment": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Review finding decision recorded." } },
+        "responses": {
+          "200": {
+            "description": "Review finding decision recorded."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5546,19 +5921,31 @@
         "summary": "Confirm, waive, or complete an In-House obligation.",
         "description": "Change the selected obligation status only after the user confirms it. Confirming with an owner and due date schedules a reminder.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "obligation_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
-            "schema": { "type": "string" },
+            "schema": {
+              "type": "string"
+            },
             "description": "Stable key for this exact user-confirmed change; reuse it only when retrying the same change."
           }
         ],
@@ -5570,16 +5957,30 @@
                 "type": "object",
                 "required": ["status"],
                 "properties": {
-                  "status": { "type": "string", "enum": ["confirmed", "waived", "completed"] },
-                  "owner_id": { "type": "string" },
-                  "due_date": { "type": "string", "format": "date" },
-                  "trigger_rule": { "type": "object" }
+                  "status": {
+                    "type": "string",
+                    "enum": ["confirmed", "waived", "completed"]
+                  },
+                  "owner_id": {
+                    "type": "string"
+                  },
+                  "due_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "trigger_rule": {
+                    "type": "object"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Obligation updated." } },
+        "responses": {
+          "200": {
+            "description": "Obligation updated."
+          }
+        },
         "x-llm-callable": true
       }
     },
@@ -5589,25 +5990,40 @@
         "summary": "Decide an In-House approval step.",
         "description": "Approve or reject the selected approval step only with explicit user direction and staff authorization.",
         "tags": ["llm-tools"],
-        "security": [{ "chatMintedBearerAuth": [] }, { "juristBearerAuth": [] }],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "in": "path",
             "name": "workflow_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "in": "path",
             "name": "step_id",
             "required": true,
-            "schema": { "type": "string", "format": "uuid" }
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
-            "schema": { "type": "string" },
+            "schema": {
+              "type": "string"
+            },
             "description": "Stable key for this exact user-confirmed change; reuse it only when retrying the same change."
           }
         ],
@@ -5623,13 +6039,343 @@
                     "type": "string",
                     "enum": ["approved", "rejected", "changes_requested"]
                   },
-                  "comment": { "type": "string" }
+                  "comment": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
-        "responses": { "200": { "description": "Approval decision recorded." } },
+        "responses": {
+          "200": {
+            "description": "Approval decision recorded."
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/clio/agent/import/": {
+      "post": {
+        "operationId": "import-clio-version",
+        "description": "Mutating Clio import; requires explicit confirmation and case/document/version identifiers.",
+        "summary": "Import one explicitly selected Clio document version into a case.",
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/clio/agent/refresh/": {
+      "post": {
+        "operationId": "refresh-clio-import",
+        "description": "Mutating Clio refresh; requires explicit confirmation and the stable import ID.",
+        "summary": "Refresh one previously imported Clio document version.",
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/clio/documents/{document_id}/versions/": {
+      "get": {
+        "operationId": "list-clio-document-versions",
+        "description": "Read-only Clio version discovery for an explicitly selected document.",
+        "summary": "List versions of an authenticated Clio Manage document.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/clio/matters/{matter_id}/documents/": {
+      "get": {
+        "operationId": "list-clio-matter-documents",
+        "description": "Read-only Clio document discovery for a selected matter.",
+        "summary": "List documents in an authenticated Clio Manage matter.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "matter_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/negotiation-memory": {
+      "post": {
+        "operationId": "create-negotiation-memory-proposal",
+        "description": "Extracts authorized chat, email, or Slack source text into a pending negotiation-memory proposal. The proposal must be assessed and approved before it is committed.",
+        "summary": "Create a source-linked negotiation memory proposal.",
+        "tags": ["llm-tools"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NegotiationMemoryProposal"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/NegotiationMemoryProposal"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/NegotiationMemoryProposal"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/pitch-decks/cases/{case_id}/jobs/": {
+      "post": {
+        "operationId": "generate-pitch-deck",
+        "description": "Queues a durable pitch-deck job from authorized case sources. The response is a queued job record and does not claim that the PPTX or PDF is complete.",
+        "summary": "Start asynchronous pitch-deck generation for an authorized company or in-house case.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PitchDeckJobRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PitchDeckJobRequest"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PitchDeckJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/pitch-decks/cases/{case_id}/jobs/{job_id}/": {
+      "get": {
+        "operationId": "get-pitch-deck-job-status",
+        "description": "Returns the queued, generating, completed, or failed state for a job belonging to an authorized Vienna company case.",
+        "summary": "Check the status of a pitch-deck generation job.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "appId",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Product context for disambiguating case IDs shared across products.",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/pitch-decks/cases/{case_id}/jobs/{job_id}/result/": {
+      "get": {
+        "operationId": "get-pitch-deck-job-result",
+        "description": "Returns the PPTX and PDF artifacts for a completed job belonging to an authorized Vienna company case. Download URLs are private and short-lived.",
+        "summary": "Retrieve the generated artifacts for a completed pitch-deck job.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "appId",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Product context for disambiguating case IDs shared across products.",
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "job_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
         "x-llm-callable": true
       }
     }
@@ -8300,6 +9046,118 @@
           }
         },
         "required": ["appId", "organizationId", "deadlineType", "dueDate"]
+      },
+      "PitchDeckJobRequest": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "appId": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "deckType": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "instructions": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 1200
+          },
+          "sourceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sourceCaseIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "maxItems": 20
+          }
+        },
+        "required": ["confirmation", "idempotencyKey", "purpose"]
+      },
+      "NegotiationMemoryProposal": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "$ref": "#/components/schemas/AppIdEnum"
+          },
+          "scopeType": {
+            "$ref": "#/components/schemas/ScopeTypeEnum"
+          },
+          "scopeId": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NegotiationMemorySource"
+            }
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "action": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NegotiationMemoryProposalActionEnum"
+              }
+            ],
+            "default": "extract"
+          }
+        },
+        "required": ["appId", "idempotencyKey", "scopeId", "scopeType", "sources"]
+      },
+      "NegotiationMemoryProposalActionEnum": {
+        "enum": ["extract"],
+        "type": "string",
+        "description": "* `extract` - extract"
+      },
+      "NegotiationMemorySource": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "metadata": {}
+        },
+        "required": ["sourceId", "text"]
+      },
+      "ScopeTypeEnum": {
+        "enum": ["matter", "company", "account"],
+        "type": "string",
+        "description": "* `matter` - matter\n* `company` - company\n* `account` - account"
+      },
+      "AppIdEnum": {
+        "enum": ["1", "2", "3", "4", "5"],
+        "type": "string",
+        "description": "* `1` - 1\n* `2` - 2\n* `3` - 3\n* `4` - 4\n* `5` - 5"
       }
     }
   }
