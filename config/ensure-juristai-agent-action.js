@@ -12,6 +12,8 @@ require('module-alias')({ base: path.resolve(__dirname, '..', 'api') });
 const connect = require('./connect');
 const { buildAgentTools } = require('./agent-tools');
 
+const CASE_ROSTER_TOOL = 'retrieve_case_individuals_mcp_juristai-django';
+
 // `~/models` supplies database methods, but the standalone config process does
 // not run the server bootstrap that registers mongoose models. Register them
 // explicitly so this script works both in CI and when invoked inside the ECS
@@ -124,6 +126,7 @@ async function ensureJuristaiAgentAction({ dryRun = true, deps } = {}) {
     legacyDomain,
     actionId: action_id,
     meetingToolKey: VIENNA_MEETING_TOOL,
+    caseRosterToolKey: CASE_ROSTER_TOOL,
   });
 
   const actionRef = `${encodedDomain}${actionDelimiter}${action_id}`;

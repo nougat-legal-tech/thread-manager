@@ -2,11 +2,12 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { buildAgentTools } = require('./agent-tools');
 
-test('meeting tool attachment preserves unrelated tools, replaces stale Action tools, and is idempotent', () => {
+test('agent tool attachment binds the case roster MCP tool and is idempotent', () => {
   const options = {
     existingTools: [
       'execute_code',
       'search_case_mcp_existing-server',
+      'retrieve_case_individuals_mcp_juristai-django',
       'old_case_tool_action_api_dev_juristai_org',
     ],
     actionTools: ['get_case_action_api_dev_juristai_org'],
@@ -14,6 +15,7 @@ test('meeting tool attachment preserves unrelated tools, replaces stale Action t
     legacyDomain: 'api_dev_juristai_org',
     actionId: 'old-action-id',
     meetingToolKey: 'join_meeting_mcp_juristai-django',
+    caseRosterToolKey: 'retrieve_case_individuals_mcp_juristai-django',
   };
   const firstBinding = buildAgentTools(options);
   const secondBinding = buildAgentTools({ ...options, existingTools: firstBinding });
@@ -23,6 +25,7 @@ test('meeting tool attachment preserves unrelated tools, replaces stale Action t
     'search_case_mcp_existing-server',
     ...options.actionTools,
     options.meetingToolKey,
+    options.caseRosterToolKey,
   ]);
   assert.deepEqual(secondBinding, firstBinding);
 });
