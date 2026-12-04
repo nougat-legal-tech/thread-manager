@@ -43,12 +43,42 @@ def calls(monkeypatch):
     return made
 
 
+@pytest.mark.parametrize("include_files", [False, True])
+def test_propose_research_for_current_active_matters(calls, include_files):
+    _run(
+        server.propose_automation(
+            object(),
+            name="Check for new authority",
+            cadence=WEEKLY,
+            app_id="2",
+            time_zone="America/New_York",
+            research_matter_selector="my_active_matters",
+            public_research_query="Federal injunction standard",
+            include_matter_files=include_files,
+        )
+    )
+    [(method, path, payload)] = calls
+    assert (method, path) == ("POST", "/api/core/automations")
+    assert payload["spec"] == {
+        "harnessId": "legal_research",
+        "matterSelector": "my_active_matters",
+        "publicQuery": "Federal injunction standard",
+        **({"includeMatterFiles": True} if include_files else {}),
+    }
+    assert payload["delivery"] == {"channels": ["in_app"]}
+
+
 def test_propose_sends_a_prompt_automation_to_the_proposal_endpoint(calls):
+    cadence = {
+        **WEEKLY,
+        "localStartsAt": "2026-11-23T08:00",
+        "localEndsAt": "2026-12-07T08:00",
+    }
     _run(
         server.propose_automation(
             object(),
             name="Monday docket brief",
-            cadence=WEEKLY,
+            cadence=cadence,
             prompt="Summarise new docket entries on my cases.",
             time_zone="America/New_York",
         )
@@ -62,7 +92,7 @@ def test_propose_sends_a_prompt_automation_to_the_proposal_endpoint(calls):
                 "name": "Monday docket brief",
                 "kind": "agent_prompt",
                 "spec": {"prompt": "Summarise new docket entries on my cases."},
-                "cadence": WEEKLY,
+                "cadence": cadence,
                 "scope": {"type": "user", "id": None},
                 "timezone": "America/New_York",
                     "actionPolicy": "read_only",

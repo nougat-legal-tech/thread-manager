@@ -1,3 +1,4 @@
+# Vendored from django-hub/jurist_backend/core/services/callable_function_registry.py; keep in parity.
 """Canonical callable-function metadata consumed by existing Django surfaces.
 
 MCP wrappers and external callers are being migrated to this registry in stages.
@@ -892,7 +893,7 @@ _CHAT_PROXY_ONLY_FUNCTION_RECORDS = [
             "List pending meeting suggestions or act on one by booking, dismissing, "
             "requesting availability, or rescheduling."
         ),
-        "requiredInputs": [],
+        "requiredInputs": ["appId"],
         "mutatesState": True,
         "invocationGuidance": (
             "Use no decision to list. Apply a decision only from the user's explicit "
@@ -1173,7 +1174,10 @@ MCP_FUNCTION_METADATA["decide_meeting_suggestion"] = {
     "sendsUserEmail": True,
     "startsAsyncWorkflow": False,
     "requiresCaseId": False,
-    "trustedScopeBindings": {},
+    "trustedScopeBindings": {"app_id": "appId"},
+    "requiredInputs": ["appId"],
+    "mcpCallable": True,
+    "metadataStatus": "shared_authenticated_mcp",
     "invocationGuidance": (
         "List only the authenticated user's suggestions. Use a returned suggestionId. Before booking, dismissing, "
         "or rescheduling, obtain explicit confirmation for that exact action and pass its matching confirmation "
@@ -1187,8 +1191,10 @@ MCP_FUNCTION_METADATA["map_inbox_review_thread"] = {
     "mutatesState": True,
     "requiresExplicitConfirmation": True,
     "requiresCaseId": True,
-    "trustedScopeBindings": {"caseId": "caseId", "appId": "appId"},
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
     "requiredInputs": ["integrationId", "providerThreadId", "caseId", "appId", "confirmation"],
+    "mcpCallable": True,
+    "metadataStatus": "shared_authenticated_mcp",
     "invocationGuidance": (
         "Use only an integrationId and providerThreadId returned by authenticated email integration/inbox review "
         "tools and a caseId selected by the user. Confirm the exact thread-to-case mapping before passing "
@@ -1664,7 +1670,8 @@ MCP_FUNCTION_METADATA["summarize_document"] = {
     "returnsInlineResult": True,
     "invocationGuidance": (
         "For a case document, pass its exact file_id, file_key, or docket_entry_id from an authorized case result "
-        "together with the trusted case_id and app_id. Do not invent or substitute a document URL or storage key."
+        "together with the trusted case_id and app_id. An optional query may state the requested summary focus; "
+        "it is task guidance only, not evidence. Do not invent or substitute a document URL or storage key."
     ),
 }
 MCP_FUNCTION_METADATA["list_case_signatures"] = {
@@ -1727,6 +1734,23 @@ MCP_FUNCTION_METADATA["retrieve_case_individuals"] = {
     "invocationGuidance": (
         "List people only from the authenticated user's roster for the authorized case. Pass the trusted case_id "
         "and app_id from context; never supply a model-selected user identity or infer missing people or roles."
+    ),
+}
+
+MCP_FUNCTION_METADATA["send_client_invoice"] = {
+    "operationIds": ["send-client-invoice"],
+    "surfaces": ["chat_proxy", "chat_run", "intent_handler", "mcp"],
+    "mutatesState": True,
+    "requiresExplicitConfirmation": True,
+    "sendsUserEmail": True,
+    "startsAsyncWorkflow": False,
+    "requiresCaseId": False,
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+    "invocationGuidance": (
+        "Use only an authenticated caseId or billId and pass appId from trusted caller context when available. "
+        "First call with confirm=false to obtain the exact invoice preview. Explain the case, billing period, "
+        "and recipient shown by the preview; do not invent or substitute a recipient. Send only after the user "
+        "explicitly confirms that preview, by calling again with confirm=true and the same invoice scope."
     ),
 }
 
@@ -2221,6 +2245,13 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "operationId": "list-action-items",
             "surfaces": ["chat_proxy", "intent_handler"],
             "verification": "verified_shared_operation_id",
+            "invocationGuidance": (
+                "For case task reads, use list_action_items with the authenticated caseId and appId. When a task "
+                "is overdue or its due date may depend on court scheduling, browse the universal map for the case "
+                "timeline or latest docket entry and check for a later order closing the matter or changing that "
+                "deadline. If the docket evidence is unavailable or unclear, describe the task's stored status and "
+                "date as recorded; do not present it as a currently enforceable deadline."
+            ),
         },
         {
             "name": "retrieve_company_action_items",
@@ -3131,6 +3162,18 @@ _ALIASES: dict[str, list[str]] = {}
 for _function_id, _record in FUNCTION_REGISTRY.items():
     for _alias in dict.fromkeys((_function_id, *_record.get("operationIds", ()))):
         _ALIASES.setdefault(str(_alias), []).append(_function_id)
+for _function_id, _metadata in MCP_FUNCTION_METADATA.items():
+    if _function_id not in FUNCTION_REGISTRY:
+        continue
+    for _alias in _metadata.get("callerAliases", ()):
+        _ALIASES.setdefault(str(_alias), []).append(_function_id)
+for _alias, _function_id in {
+    "retrieve_company_revenue": "get_seriesai_revenue_metrics",
+    "retrieve_company_web_analytics": "get_seriesai_web_analytics",
+    "retrieve_company_upcoming_campaigns": "list_seriesai_upcoming_campaigns",
+    "retrieve_company_marketing_automations": "list_seriesai_marketing_automations",
+}.items():
+    _ALIASES.setdefault(_alias, []).append(_function_id)
 FUNCTION_ALIAS_INDEX = MappingProxyType({alias: tuple(function_ids) for alias, function_ids in _ALIASES.items()})
 
 
@@ -3151,7 +3194,15 @@ def resolve_function_id(identifier: Any) -> str:
 
 def get_function_record(identifier: Any) -> dict[str, Any]:
     """Return a mutable copy of one record resolved by ID or alias."""
-    return deepcopy(FUNCTION_REGISTRY[resolve_function_id(identifier)])
+    function_id = resolve_function_id(identifier)
+    record = FUNCTION_REGISTRY.get(function_id)
+    if record is not None:
+        return deepcopy(record)
+    for projected in chat_run_tool_records():
+        if projected.get("name") == function_id or projected.get("functionId") == function_id:
+            return deepcopy(projected)
+    message = f"Unknown callable function: {function_id}"
+    raise KeyError(message)
 
 
 def chat_run_tool_records(app_id: Any = None) -> list[dict[str, Any]]:  # noqa: C901 - one visibility rule per surface

@@ -57,3 +57,32 @@ def test_generate_meeting_prep_returns_a_generated_brief_and_forwards_force(monk
     assert captured["body"]["operationName"] == "GenerateMeetingPrep"
     assert captured["body"]["variables"]["input"]["force"] is True
     assert captured["body"]["variables"]["input"]["appId"] == "2"
+
+
+def test_meeting_suggestion_mutation_forwards_product_scope(monkeypatch):
+    captured = {}
+
+    async def post(_ctx, path, body):
+        captured.update(path=path, body=body)
+        return {"ok": True}
+
+    monkeypatch.setattr(server, "_post", post)
+
+    result = _run(
+        server.decide_meeting_suggestion(
+            SimpleNamespace(),
+            app_id="2",
+            suggestion_id="suggestion-1",
+            decision="approve",
+            confirmation="CONFIRM BOOKING",
+        )
+    )
+
+    assert result == {"ok": True}
+    assert captured["path"] == "/api/core/integrations/meeting-suggestions/agent"
+    assert captured["body"] == {
+        "suggestionId": "suggestion-1",
+        "decision": "approve",
+        "confirmation": "CONFIRM BOOKING",
+        "appId": "2",
+    }

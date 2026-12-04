@@ -1554,13 +1554,13 @@ async def control_meeting_session(
 )
 async def decide_meeting_suggestion(
     ctx: Context,
+    app_id: str,
     suggestion_id: str | None = None,
     decision: Literal["approve", "dismiss", "reschedule"] | None = None,
     proposed_start_at: str | None = None,
     proposed_end_at: str | None = None,
     confirmation: str | None = None,
     status: str = "pending",
-    app_id: str | None = None,
 ) -> dict[str, Any]:
     """Read or explicitly confirm an action on the current user's suggestions."""
     path = "/api/core/integrations/meeting-suggestions/agent"
@@ -1583,6 +1583,7 @@ async def decide_meeting_suggestion(
         "suggestionId": suggestion_id,
         "decision": decision,
         "confirmation": confirmation,
+        "appId": app_id,
     }
     if proposed_start_at is not None:
         payload["proposedStartAt"] = proposed_start_at
@@ -4637,6 +4638,7 @@ async def send_client_invoice(
     ctx: Context,
     *,
     case_id: str | None = None,
+    app_id: str | None = None,
     bill_id: str | None = None,
     period: str | None = None,
     billing_week_start: str | None = None,
@@ -4648,6 +4650,7 @@ async def send_client_invoice(
 ) -> dict:
     payload = {
         "caseId": case_id,
+        "appId": app_id,
         "billId": bill_id,
         "period": period,
         "billingWeekStart": billing_week_start,
@@ -4657,7 +4660,11 @@ async def send_client_invoice(
         "clientEmails": client_emails or [],
         "confirm": confirm,
     }
-    return await _post(ctx, "/api/send-client-invoice/", payload)
+    return await _post(
+        ctx,
+        "/api/send-client-invoice/",
+        {key: value for key, value in payload.items() if value is not None},
+    )
 
 
 @mcp.tool(description="Ask for the most valuable missing case documents for a case.")
@@ -5264,6 +5271,7 @@ async def summarize_document(
     docket_entry_id: str | None = None,
     file_id: str | None = None,
     file_key: str | None = None,
+    query: str | None = None,
 ) -> dict:
     payload: dict[str, object] = {"caseId": case_id, "appId": app_id}
     if docket_entry_id is not None:
@@ -5274,6 +5282,8 @@ async def summarize_document(
         payload["fileKey"] = file_key
     elif document_url is not None:
         payload["fileKey"] = document_url
+    if query is not None:
+        payload["query"] = query
     return await _post(
         ctx,
         "/api/summarize-document/",
@@ -6298,14 +6308,17 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
     description=(
         "Draft a recurring automation for the user (a scheduled report or request delivered to them, their team, "
         "or their firm). This ONLY saves a proposal and returns a preview; it schedules nothing. Show the user the "
-        "preview (what, when with the next run times, who receives it) and ask them to confirm. Use this when the "
+        "preview (what, when with the next run times, missedRunNote, and who receives it) and ask them to confirm. "
+        "Use this when the "
         "user asks for something 'every Monday', 'each morning', 'monthly', or when they keep asking for the same "
         "thing. Never use it for booking meetings or availability. "
         "cadence: {frequency: hourly|daily|weekdays|weekly|monthly|once|interval|cron, hour 0-23, minute 0-59, "
         "daysOfWeek [0=Monday..6=Sunday] for weekly, dayOfMonth 1-31 for monthly with optional shortMonthPolicy "
         "last_day or skip, runAt ISO date-time with an offset or localRunAt YYYY-MM-DDTHH:MM for once}. Use the "
         "user's named time zone for localRunAt. If the server rejects a skipped clock time, ask for a new time. "
-        "For interval use everyMinutes 5-1440, optionally anchorAt and endsAt as ISO timestamps with offsets, "
+        "For recurring jobs, optional startsAt and endsAt are ISO timestamps with offsets. "
+        "Use localStartsAt and localEndsAt for date-times in the saved time zone. Show both limits in the preview. "
+        "For interval use everyMinutes 5-1440, optionally anchorAt as an ISO timestamp with an offset, "
         "daysOfWeek [0=Monday..6=Sunday], and a window with start and end in local HH:MM. "
         "For cron use expression with five numeric fields (minute hour day month weekday), minute values at "
         "least five minutes apart, and either day of month or weekday restricted. Show the next runs and time zone. "
@@ -6317,9 +6330,13 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
         "word the prompt for 'my' data, not one person's. action_policy defaults to read_only. Set it to "
         "task_execution only when the user explicitly asks Vienna to work through tasks; that option is limited "
         "to a personal agent_prompt and permits only safe single-task updates. Always show the preview and ask "
-        "the user to confirm before activation. For private scheduled legal research, specify research_case_id "
-        "and public_research_query instead of prompt. Use only a public legal question with no personal or "
-        "confidential matter details. Show the exact public query in the preview, and keep delivery in_app."
+        "the user to confirm before activation. For private scheduled legal research, use public_research_query "
+        "instead of prompt. Set either research_case_id for one matter or research_matter_selector to "
+        "my_active_matters for a recurring job across the user's currently active assignments. Show the "
+        "matching count and per-run limit from matterSelectorPreview. Use only a public legal question with "
+        "no personal or confidential matter details. Show the exact question and keep delivery in_app. "
+        "Set include_matter_files only if the user explicitly asks to also search indexed files in the matter. "
+        "If the API says matter file research is unavailable, ask before switching to public sources only."
     )
 )
 async def propose_automation(
@@ -6338,15 +6355,26 @@ async def propose_automation(
     via: str | None = None,
     research_case_id: str | None = None,
     public_research_query: str | None = None,
+    research_matter_selector: Literal["my_active_matters"] | None = None,
+    include_matter_files: bool = False,
 ) -> dict:
     """Save an automation proposal; the user must confirm before it runs."""
     spec = {"reportId": report_id} if kind == "report" else {"prompt": prompt}
-    if research_case_id is not None or public_research_query is not None:
+    if include_matter_files or any(
+        value is not None for value in (research_case_id, public_research_query, research_matter_selector)
+    ):
         spec = {
             "harnessId": "legal_research",
-            "caseId": research_case_id,
             "publicQuery": public_research_query,
         }
+        if research_case_id is not None:
+            spec["caseId"] = research_case_id
+        if research_matter_selector is not None:
+            spec["matterSelector"] = research_matter_selector
+        if include_matter_files:
+            spec["includeMatterFiles"] = True
+        if not delivery_channels:
+            delivery_channels = ["in_app"]
     body = {
         "name": name,
         "kind": kind,
