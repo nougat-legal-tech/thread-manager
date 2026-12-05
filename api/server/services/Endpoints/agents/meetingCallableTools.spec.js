@@ -97,6 +97,27 @@ describe('addMeetingCallableTools', () => {
     ]);
   });
 
+  it('binds the full cross-channel voice catalog without truncating it', () => {
+    const agent = { tools: [] };
+    const availableTools = Array.from({ length: 134 }, (_, index) => ({
+      name: `shared_voice_tool_${index}`,
+      mcpCallable: true,
+    }));
+    const meetingRequest = {
+      appId: '4',
+      channel: 'meeting',
+      juristaiToolContext: {
+        user: { appId: '4' },
+        availableTools,
+      },
+    };
+
+    addMeetingCallableTools(agent, meetingRequest, true);
+
+    expect(agent.tools).toHaveLength(134);
+    expect(agent.tools).toEqual(availableTools.map(({ name }) => `${name}_mcp_juristai-django`));
+  });
+
   it('preserves every configured OpenAPI Action tool when adding meeting MCP tools', () => {
     const agent = { tools: configuredActionTools };
     const meetingRequest = {

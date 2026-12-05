@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken';
 import { logger } from '@librechat/data-schemas';
 import { extractEnvVariable } from 'librechat-data-provider';
 import type { MCPOptions } from 'librechat-data-provider';
@@ -148,6 +149,48 @@ export function createSafeUser(
 export const ALLOWED_BODY_FIELDS = ['conversationId', 'parentMessageId', 'messageId'] as const;
 const ALLOWED_REQUEST_HEADER_FIELDS = ['authorization'] as const;
 
+/**
+ * `{{LIBRECHAT_JURISTAI_CHAT_TOKEN}}` becomes a short-lived per-user JWT that
+ * JuristAI's Django accepts (`ChatMintedJWTAuthentication`: iss "librechat",
+ * HS256, CHAT_SECRET), signed exactly like `generateChatMintedToken` in
+ * `api/server/services/ActionService.js`. LibreChat's own session token is not
+ * accepted by Django, so forwarding the browser's bearer
+ * (`{{LIBRECHAT_REQUEST_AUTHORIZATION}}`) fails once LibreChat issues its own.
+ *
+ * Minted per resolution (each tool call), only in headers (never a URL, env
+ * var or argument, where it could be logged), and only for operator-configured
+ * servers: a user-added (DB-sourced) or plugin server never receives one.
+ */
+const JURISTAI_CHAT_TOKEN_PLACEHOLDER = '{{LIBRECHAT_JURISTAI_CHAT_TOKEN}}';
+const JURISTAI_CHAT_TOKEN_ISSUER = 'librechat';
+const JURISTAI_CHAT_TOKEN_TTL = '5m';
+
+function processJuristAIChatTokenPlaceholder(
+  value: string,
+  user: Partial<IUser> | undefined,
+  isHeader: boolean,
+): string {
+  if (!value.includes(JURISTAI_CHAT_TOKEN_PLACEHOLDER)) {
+    return value;
+  }
+  const secret = process.env.CHAT_SECRET || process.env.JWT_SECRET;
+  const email = user?.email;
+  let token = '';
+  if (!isHeader) {
+    logger.warn('[MCP] {{LIBRECHAT_JURISTAI_CHAT_TOKEN}} is only resolved in headers; left empty');
+  } else if (!secret || !email) {
+    logger.warn('[MCP] Cannot mint a JuristAI chat token: no signing secret or user email');
+  } else {
+    const sub = String(user?.id ?? user?._id ?? '') || email;
+    token = jwt.sign({ sub, email }, secret, {
+      issuer: JURISTAI_CHAT_TOKEN_ISSUER,
+      expiresIn: JURISTAI_CHAT_TOKEN_TTL,
+      algorithm: 'HS256',
+    });
+  }
+  return value.split(JURISTAI_CHAT_TOKEN_PLACEHOLDER).join(token);
+}
+
 const OPENID_PLACEHOLDER_NAMES = `LIBRECHAT_OPENID_(?:${OPENID_TOKEN_FIELDS.join('|')}|TOKEN)`;
 
 /**
@@ -163,6 +206,7 @@ const RESOLVABLE_PLACEHOLDER_PATTERN = new RegExp(
     `LIBRECHAT_BODY_(?:${ALLOWED_BODY_FIELDS.map((field) => field.toUpperCase()).join('|')})`,
     `LIBRECHAT_REQUEST_(?:${ALLOWED_REQUEST_HEADER_FIELDS.map((field) => field.toUpperCase()).join('|')})`,
     OPENID_PLACEHOLDER_NAMES,
+    'LIBRECHAT_JURISTAI_CHAT_TOKEN',
   ]
     .map((names) => `\\{\\{(?:${names})\\}\\}`)
     .join('|'),
@@ -368,6 +412,7 @@ function processSingleValue({
     return value;
   }
 
+  value = processJuristAIChatTokenPlaceholder(value, user, isHeader);
   value = processUserPlaceholders(value, user, isHeader);
 
   const openidTokenInfo = extractOpenIDTokenInfo(user);

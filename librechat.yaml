@@ -91,11 +91,12 @@ mcpServers:
     # being added to your cases" with no add_case call and no case created).
     headers:
       x-mcp-secret: "${MCP_SERVER_SECRET}"
-    # Forward the authenticated chat request's bearer token for Django's
-    # per-user authorization checks. Only the authorization header is
-    # allowlisted for this request-scoped placeholder.
+    # A short-lived JuristAI chat token for the signed-in user, minted on
+    # each tool call, for Django's per-user authorization. Forwarding the
+    # browser's bearer ({{LIBRECHAT_REQUEST_AUTHORIZATION}}) is not enough:
+    # once LibreChat issues its own session token, Django refuses it (401).
     requestHeaders:
-      Authorization: "{{LIBRECHAT_REQUEST_AUTHORIZATION}}"
+      Authorization: "Bearer {{LIBRECHAT_JURISTAI_CHAT_TOKEN}}"
     # The MCP shared secret authenticates LibreChat to the sidecar; the
     # request bearer authenticates the user to Django. This is not MCP OAuth.
     requiresOAuth: false

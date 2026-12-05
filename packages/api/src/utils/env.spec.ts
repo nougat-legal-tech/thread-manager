@@ -2707,3 +2707,91 @@ describe('processMCPEnv OpenID re-authentication signalling', () => {
     }
   });
 });
+
+describe('JuristAI chat token placeholder', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const jwt = require('jsonwebtoken');
+  const SECRET = 'chat-secret-for-tests';
+  const user = { id: 'mongo-user-1', email: 'person@example.com' } as unknown as IUser;
+  const server = (headers: Record<string, string>, extra: Record<string, unknown> = {}) =>
+    ({
+      type: 'streamable-http',
+      url: 'http://127.0.0.1:8001/mcp',
+      headers,
+      ...extra,
+    }) as MCPOptions;
+  const saved = { chat: process.env.CHAT_SECRET, jwt: process.env.JWT_SECRET };
+
+  beforeEach(() => {
+    process.env.CHAT_SECRET = SECRET;
+  });
+  afterEach(() => {
+    process.env.CHAT_SECRET = saved.chat;
+    process.env.JWT_SECRET = saved.jwt;
+  });
+
+  const bearer = (options: MCPOptions) =>
+    ((options as { headers?: Record<string, string> }).headers ?? {}).Authorization;
+
+  it('mints a short-lived token Django accepts, for the signed-in user', () => {
+    const result = processMCPEnv({
+      options: server({ Authorization: 'Bearer {{LIBRECHAT_JURISTAI_CHAT_TOKEN}}' }),
+      user,
+    });
+
+    const token = bearer(result).replace(/^Bearer /, '');
+    const claims = jwt.verify(token, SECRET, { algorithms: ['HS256'], issuer: 'librechat' });
+    expect(claims.sub).toBe('mongo-user-1');
+    expect(claims.email).toBe('person@example.com');
+    expect(claims.exp - claims.iat).toBe(300);
+  });
+
+  it('never gives a token to a server a user added', () => {
+    const result = processMCPEnv({
+      options: server(
+        { Authorization: 'Bearer {{LIBRECHAT_JURISTAI_CHAT_TOKEN}}' },
+        { dbId: 'db-1' },
+      ),
+      user,
+    });
+
+    expect(bearer(result)).not.toMatch(/^Bearer ey/);
+  });
+
+  it('never puts a token in a URL', () => {
+    const result = processMCPEnv({
+      options: server({}, { url: 'http://127.0.0.1:8001/mcp?t={{LIBRECHAT_JURISTAI_CHAT_TOKEN}}' }),
+      user,
+    });
+
+    expect((result as { url: string }).url).toBe('http://127.0.0.1:8001/mcp?t=');
+  });
+
+  it('works from requestHeaders, the way librechat.yaml configures it', () => {
+    const options = {
+      type: 'streamable-http',
+      url: 'http://127.0.0.1:8001/mcp',
+      headers: { 'x-mcp-secret': 'shared' },
+      requestHeaders: { Authorization: 'Bearer {{LIBRECHAT_JURISTAI_CHAT_TOKEN}}' },
+    } as MCPOptions;
+
+    const result = processMCPEnv({ options: applyRequestHeaders(options), user });
+
+    expect(
+      jwt.verify(bearer(result).replace(/^Bearer /, ''), SECRET, { issuer: 'librechat' }).email,
+    ).toBe('person@example.com');
+    expect((result as { headers: Record<string, string> }).headers['x-mcp-secret']).toBe('shared');
+  });
+
+  it('sends no token rather than a bad one when it cannot sign', () => {
+    delete process.env.CHAT_SECRET;
+    delete process.env.JWT_SECRET;
+
+    const result = processMCPEnv({
+      options: server({ Authorization: 'Bearer {{LIBRECHAT_JURISTAI_CHAT_TOKEN}}' }),
+      user,
+    });
+
+    expect(bearer(result)).toBe('Bearer ');
+  });
+});

@@ -1670,8 +1670,7 @@ MCP_FUNCTION_METADATA["summarize_document"] = {
     "returnsInlineResult": True,
     "invocationGuidance": (
         "For a case document, pass its exact file_id, file_key, or docket_entry_id from an authorized case result "
-        "together with the trusted case_id and app_id. An optional query may state the requested summary focus; "
-        "it is task guidance only, not evidence. Do not invent or substitute a document URL or storage key."
+        "together with the trusted case_id and app_id. Do not invent or substitute a document URL or storage key."
     ),
 }
 MCP_FUNCTION_METADATA["list_case_signatures"] = {
@@ -1737,20 +1736,33 @@ MCP_FUNCTION_METADATA["retrieve_case_individuals"] = {
     ),
 }
 
-MCP_FUNCTION_METADATA["send_client_invoice"] = {
-    "operationIds": ["send-client-invoice"],
-    "surfaces": ["chat_proxy", "chat_run", "intent_handler", "mcp"],
-    "mutatesState": True,
-    "requiresExplicitConfirmation": True,
-    "sendsUserEmail": True,
-    "startsAsyncWorkflow": False,
-    "requiresCaseId": False,
+MCP_FUNCTION_METADATA["read_people_dossiers"] = {
+    "appIds": ["1", "2", "3", "4", "5"],
+    "surfaces": ["intent_handler", "chat_proxy"],
     "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+    "requiresCaseId": True,
+    "mutatesState": False,
+    "sendsExternalMessage": False,
+    "sendsUserEmail": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "inputSchemasBySurface": {
+        "chat_proxy": {
+            "type": "object",
+            "properties": {
+                "case_id": {"type": "string"},
+                "app_id": {"type": "string", "enum": ["1", "2", "3", "4", "5"]},
+                "name": {"type": "string"},
+                "email": {"type": "string", "format": "email"},
+            },
+            "required": ["case_id", "app_id"],
+            "additionalProperties": False,
+        },
+    },
     "invocationGuidance": (
-        "Use only an authenticated caseId or billId and pass appId from trusted caller context when available. "
-        "First call with confirm=false to obtain the exact invoice preview. Explain the case, billing period, "
-        "and recipient shown by the preview; do not invent or substitute a recipient. Send only after the user "
-        "explicitly confirms that preview, by calling again with confirm=true and the same invoice scope."
+        "Read dossier context for one specifically named or emailed person on the authenticated case. "
+        "Use the trusted case_id and app_id; do not use this tool for a roster or list of people. "
+        "Use retrieve_case_individuals for recorded case contacts and roles."
     ),
 }
 
@@ -1788,6 +1800,35 @@ MCP_FUNCTION_METADATA["update_user_hourly_rate"] = {
 }
 
 MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
+    "read_people_dossiers": (
+        {
+            "name": "read_case_individual_dossier",
+            "operationId": "read-people-dossiers",
+            "surfaces": ["intent_handler", "chat_proxy"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2", "3", "4", "5"],
+            "requiresCaseId": True,
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "argumentBindings": {"caseId": "case_id", "appId": "app_id"},
+            "inputSchemasBySurface": {
+                "intent_handler": {
+                    "type": "object",
+                    "properties": {
+                        "caseId": {"type": "string"},
+                        "appId": {"type": "string", "enum": ["1", "2", "3", "4", "5"]},
+                        "email": {"type": "string", "format": "email"},
+                    },
+                    "required": ["caseId", "appId", "email"],
+                    "additionalProperties": False,
+                },
+            },
+            "invocationGuidance": (
+                "This legacy caller is limited to reading the dossier for the exact email supplied by the user. "
+                "Do not replace it with a name-only lookup or list mode. User identity comes from authenticated "
+                "context; pass only the trusted case and app scope plus the requested email."
+            ),
+        },
+    ),
     "retrieve_public_docket_records": (
         {
             "name": "retrieve_public_docket_records",
@@ -2245,13 +2286,6 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "operationId": "list-action-items",
             "surfaces": ["chat_proxy", "intent_handler"],
             "verification": "verified_shared_operation_id",
-            "invocationGuidance": (
-                "For case task reads, use list_action_items with the authenticated caseId and appId. When a task "
-                "is overdue or its due date may depend on court scheduling, browse the universal map for the case "
-                "timeline or latest docket entry and check for a later order closing the matter or changing that "
-                "deadline. If the docket evidence is unavailable or unclear, describe the task's stored status and "
-                "date as recorded; do not present it as a currently enforceable deadline."
-            ),
         },
         {
             "name": "retrieve_company_action_items",
