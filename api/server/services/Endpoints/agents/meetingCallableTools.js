@@ -39,10 +39,13 @@ function addMeetingCallableTools(agent, requestBody, hasMeetingGrant) {
         !(requestBody?.channel === 'meeting' && record.name === 'join_meeting') &&
         (!Array.isArray(record.appIds) ||
           record.appIds.map(String).includes(String(contextAppId))) &&
-        typeof record.name === 'string' &&
-        /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(record.name),
+        typeof (record.mcpToolName || record.name) === 'string' &&
+        /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(record.mcpToolName || record.name),
     )
-    .map((record) => `${record.name}${Constants.mcp_delimiter}${VIENNA_MEETING_MCP_SERVER}`);
+    .map(
+      (record) =>
+        `${record.mcpToolName || record.name}${Constants.mcp_delimiter}${VIENNA_MEETING_MCP_SERVER}`,
+    );
 
   if (callableKeys.length === 0) {
     return;

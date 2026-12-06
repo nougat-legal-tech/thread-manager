@@ -100,7 +100,7 @@ _CATEGORY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "integrations_admin",
         re.compile(
-            r"connector|connection|integration|clio|imanage|sharepoint|relativity|epona|organization|member|account|permission|access|user|audit",
+            r"connector|connection|integration|clio|filevine|imanage|sharepoint|relativity|epona|organization|member|account|permission|access|user|audit",
             re.I,
         ),
     ),

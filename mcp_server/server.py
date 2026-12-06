@@ -977,14 +977,203 @@ async def list_clio_matters(ctx: Context, search: str | None = None) -> dict[str
     return payload
 
 
+# ---------------------------------------------------------------------------
+# Filevine. Reads go through the member's own Filevine connection, or the
+# firm's shared one limited to the projects IT shared. Every write needs the
+# person's explicit 'CONFIRM FILEVINE UPDATE'; Django re-checks it.
+# ---------------------------------------------------------------------------
+_FILEVINE_CONFIRMATION = "CONFIRM FILEVINE UPDATE"
+
+
+def _filevine_confirmation_refusal(confirmation: str | None) -> dict[str, str] | None:
+    if confirmation == _FILEVINE_CONFIRMATION:
+        return None
+    return {
+        "error": "confirmation_required",
+        "message": "Show the user exactly what will change in Filevine and ask them to reply "
+        f"'{_FILEVINE_CONFIRMATION}' before retrying.",
+    }
+
+
+def _fv(project_id: str) -> str:
+    return quote(str(project_id), safe="")
+
+
+@mcp.tool(
+    description=(
+        "Search Filevine projects (cases/matters) visible to the authenticated user's Filevine connection. "
+        "query matches project or client name; omit it to list recent projects. Returns projectId values "
+        "to use with the other Filevine tools."
+    ),
+)
+async def search_filevine_projects(
+    ctx: Context, query: str | None = None, limit: int | None = None, include_archived: bool | None = None
+) -> dict[str, Any]:
+    return await _get(
+        ctx,
+        "/api/core/integrations/filevine/projects/",
+        {"search": query, "limit": limit, "includeArchived": "true" if include_archived else None},
+    )
+
+
+@mcp.tool(description="Get one Filevine project's details. Use only a projectId returned by search_filevine_projects.")
+async def get_filevine_project(ctx: Context, project_id: str) -> dict[str, Any]:
+    return await _get(ctx, f"/api/core/integrations/filevine/projects/{_fv(project_id)}/")
+
+
+@mcp.tool(description="List notes, tasks and activity on a Filevine project, newest first; query filters by text.")
+async def list_filevine_project_notes(
+    ctx: Context, project_id: str, query: str | None = None, limit: int | None = None
+) -> dict[str, Any]:
+    return await _get(
+        ctx, f"/api/core/integrations/filevine/projects/{_fv(project_id)}/notes/", {"search": query, "limit": limit}
+    )
+
+
+@mcp.tool(description="List documents stored on a Filevine project; query filters by filename or tag.")
+async def list_filevine_project_documents(
+    ctx: Context, project_id: str, query: str | None = None, limit: int | None = None
+) -> dict[str, Any]:
+    return await _get(
+        ctx,
+        f"/api/core/integrations/filevine/projects/{_fv(project_id)}/documents/",
+        {"search": query, "limit": limit},
+    )
+
+
+@mcp.tool(
+    description="List the contacts (client, opposing party, adjusters, providers...) on a Filevine project with their roles."
+)
+async def list_filevine_project_contacts(ctx: Context, project_id: str) -> dict[str, Any]:
+    return await _get(ctx, f"/api/core/integrations/filevine/projects/{_fv(project_id)}/contacts/")
+
+
+@mcp.tool(description="List deadlines on a Filevine project with due dates and completion state.")
+async def list_filevine_project_deadlines(ctx: Context, project_id: str) -> dict[str, Any]:
+    return await _get(ctx, f"/api/core/integrations/filevine/projects/{_fv(project_id)}/deadlines/")
+
+
+@mcp.tool(
+    description=(
+        "Read a Filevine custom section on a project by its API selector (e.g. 'intake', 'casesummary', "
+        "'medicals'). Set collection=true for list-style sections (collections) such as treatment providers."
+    ),
+)
+async def get_filevine_project_section(
+    ctx: Context, project_id: str, section: str, collection: bool | None = None
+) -> dict[str, Any]:
+    return await _get(
+        ctx,
+        f"/api/core/integrations/filevine/projects/{_fv(project_id)}/sections/{_fv(section)}/",
+        {"collection": "true" if collection else None},
+    )
+
+
+@mcp.tool(description="Search the firm's Filevine contact directory by name, email or phone.")
+async def search_filevine_contacts(ctx: Context, query: str, limit: int | None = None) -> dict[str, Any]:
+    return await _get(ctx, "/api/core/integrations/filevine/contacts/", {"search": query, "limit": limit})
+
+
+@mcp.tool(
+    description=(
+        "Read any Filevine API v2 endpoint not covered by another Filevine tool, e.g. 'ProjectTypes', "
+        "'Users', 'Projects/123/team', 'Projects/123/Appointments', 'Billing/...'. path is relative to "
+        "/fv-app/v2; params are passed as query parameters."
+    ),
+)
+async def filevine_api_get(ctx: Context, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    return await _get(ctx, "/api/core/integrations/filevine/api/", {**(params or {}), "path": path})
+
+
+@mcp.tool(
+    description=(
+        "Copy a Filevine document into a Vienna case so it can be read, searched and cited. "
+        "Use a documentId from list_filevine_project_documents and the caseId of the user's case."
+    ),
+)
+async def import_filevine_document(ctx: Context, document_id: str, case_id: str) -> dict[str, Any]:
+    return await _post(
+        ctx, f"/api/core/integrations/filevine/documents/{_fv(document_id)}/import/", {"caseId": case_id}
+    )
+
+
+@mcp.tool(
+    description=(
+        "Add a note to a Filevine project; with assignee_user_id (and optional target_date YYYY-MM-DD) it "
+        "becomes a task. Requires the user's explicit 'CONFIRM FILEVINE UPDATE'."
+    ),
+)
+async def create_filevine_note(
+    ctx: Context,
+    project_id: str,
+    body: str,
+    confirmation: str | None = None,
+    assignee_user_id: str | None = None,
+    target_date: str | None = None,
+) -> dict[str, Any]:
+    if refusal := _filevine_confirmation_refusal(confirmation):
+        return refusal
+    return await _post(
+        ctx,
+        f"/api/core/integrations/filevine/projects/{_fv(project_id)}/notes/",
+        {"body": body, "confirmation": confirmation, "assigneeUserId": assignee_user_id, "targetDate": target_date},
+    )
+
+
+@mcp.tool(
+    description=(
+        "Update fields in a Filevine custom section on a project (fields keyed by the field's API selector). "
+        "Read the section first. Requires the user's explicit 'CONFIRM FILEVINE UPDATE'."
+    ),
+)
+async def update_filevine_project_section(
+    ctx: Context, project_id: str, section: str, fields: dict[str, Any], confirmation: str | None = None
+) -> dict[str, Any]:
+    if refusal := _filevine_confirmation_refusal(confirmation):
+        return refusal
+    return await _patch(
+        ctx,
+        f"/api/core/integrations/filevine/projects/{_fv(project_id)}/sections/{_fv(section)}/",
+        {"fields": fields, "confirmation": confirmation},
+    )
+
+
+@mcp.tool(
+    description=(
+        "Make a Filevine API v2 write (POST, PATCH or PUT; never DELETE) not covered by another Filevine tool, "
+        "e.g. POST Projects/<projectId>/Deadlines with {name, dueDate, notes} to add a deadline. "
+        "Requires the user's explicit 'CONFIRM FILEVINE UPDATE'."
+    ),
+)
+async def filevine_api_write(
+    ctx: Context,
+    method: str,
+    path: str,
+    body: dict[str, Any] | list[Any] | None = None,
+    confirmation: str | None = None,
+) -> dict[str, Any]:
+    if refusal := _filevine_confirmation_refusal(confirmation):
+        return refusal
+    return await _post(
+        ctx,
+        "/api/core/integrations/filevine/api/",
+        {"method": method, "path": path, "body": body, "confirmation": confirmation},
+    )
+
+
 # ===========================================================================
 # READ tools (Milestone 1 + supplemental read-only)
 # ===========================================================================
 
 
 @mcp.tool(description="List the cases assigned to the authenticated user.")
-async def list_my_cases(ctx: Context) -> dict:
-    return await _get(ctx, "/api/my-cases/")
+async def list_my_cases(
+    ctx: Context,
+    case_id: str | None = None,
+    app_id: str | None = None,
+    result_limit: int = 25,
+) -> dict:
+    return await _get(ctx, "/api/my-cases/", {"caseId": case_id, "appId": app_id, "resultLimit": result_limit})
 
 
 @mcp.tool(
@@ -1637,8 +1826,25 @@ async def map_inbox_review_thread(
         "in case documents."
     )
 )
-async def list_case_timeline(ctx: Context, case_id: str, app_id: str | None = None) -> dict:
-    return await _get(ctx, "/api/case-timeline/", {"caseId": case_id, "appId": app_id})
+async def list_case_timeline(
+    ctx: Context,
+    case_id: str,
+    app_id: str | None = None,
+    result_limit: int = 25,
+    result_offset: int = 0,
+    contains: str | None = None,
+) -> dict:
+    return await _get(
+        ctx,
+        "/api/case-timeline/",
+        {
+            "caseId": case_id,
+            "appId": app_id,
+            "resultLimit": result_limit,
+            "resultOffset": result_offset,
+            "contains": contains,
+        },
+    )
 
 
 @mcp.tool(
@@ -1773,15 +1979,33 @@ async def get_public_latest_docket_entry(ctx: Context, case_id: str, app_id: str
 
 @mcp.tool(
     description=(
-        "Retrieve a billing summary for a case. Returns billableTaskCount and summaryText, "
-        "where summaryText is a JSON-encoded digest with billingHeader, overview metrics, "
-        "topBillers, topTasks, missedOpportunities (completed work not billed, e.g. no hourly "
-        "rate set or no time logged), upcoming work due in the next 7 days, and a plainText "
-        "field. Quote the plainText field when summarizing for the user."
+        "Retrieve a billing summary for an authorized case and application. Returns billableTaskCount and "
+        "summaryText, where summaryText is a JSON-encoded digest with billingHeader, overview metrics, "
+        "topBillers, topTasks, missedOpportunities (completed work not billed, e.g. no hourly rate set or no "
+        "time logged), upcoming work due in the next 7 days, and a plainText field. Quote plainText when "
+        "summarizing for the user. When the user names a date range, pass date_from and date_to; otherwise the "
+        "service defaults to the current Monday-Sunday billing week."
     ),
 )
-async def retrieve_case_billing_summary(ctx: Context, case_id: str) -> dict:
-    return await _get(ctx, f"/api/core/billing/cases/{case_id}/summary")
+async def retrieve_case_billing_summary(
+    ctx: Context,
+    case_id: str,
+    app_id: str = "2",
+    billing_week_start: str | None = None,
+    billing_week_end: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    result_limit: int | None = None,
+) -> dict:
+    params = {
+        "appId": app_id,
+        "billingWeekStart": billing_week_start,
+        "billingWeekEnd": billing_week_end,
+        "dateFrom": date_from,
+        "dateTo": date_to,
+        "resultLimit": result_limit,
+    }
+    return await _get(ctx, f"/api/core/billing/cases/{case_id}/summary", params)
 
 
 @mcp.tool(description="List members of a legal team.")
@@ -3396,7 +3620,8 @@ async def get_teams_channel_messages(
         "Read recent WhatsApp Business messages from the authenticated app's authorized connection, optionally "
         "scoped to an authorized case. The result includes connectionAvailable: if false, report that no "
         "authorized connection is available to search and do not claim that no matching message exists. "
-        "Do not expose internal scope metadata."
+        "If the user selects a specific WhatsApp number, resolve it through list_whatsapp_connections; never "
+        "ask them for an opaque connection ID. Do not expose internal scope metadata."
     )
 )
 async def list_whatsapp_messages(
@@ -4654,6 +4879,10 @@ async def send_client_invoice(
 ) -> dict:
     payload = {
         "caseId": case_id,
+        "clientEmails": client_emails or [],
+        "confirm": confirm,
+    }
+    optional_fields = {
         "appId": app_id,
         "billId": bill_id,
         "period": period,
@@ -4661,14 +4890,9 @@ async def send_client_invoice(
         "billingWeekEnd": billing_week_end,
         "billingTimezone": billing_timezone,
         "clientEmail": client_email,
-        "clientEmails": client_emails or [],
-        "confirm": confirm,
     }
-    return await _post(
-        ctx,
-        "/api/send-client-invoice/",
-        {key: value for key, value in payload.items() if value is not None},
-    )
+    payload.update({key: value for key, value in optional_fields.items() if value is not None})
+    return await _post(ctx, "/api/send-client-invoice/", payload)
 
 
 @mcp.tool(description="Ask for the most valuable missing case documents for a case.")
@@ -5341,7 +5565,13 @@ async def recommend_lawsuit(
 
 @mcp.tool(
     description=(
-        "Ask the firm/account manager a question or give it an account-level "
+        "For a meeting without a preselected case, route only a request explicitly invoking a specific, "
+        "not yet verified case through the existing account manager "
+        'by passing the request as action and payload {"routingOnly": true}. This returns its routing decision '
+        "without starting another chat or delivering email. Verify a selected case against the caller's "
+        "authorized case list before reading matter records. Reuse a verified case for follow-ups. "
+        "General meeting work does not need this routing-only call. Otherwise, "
+        "ask the firm/account manager a question or give it an account-level "
         "instruction in plain English. Use it for firm-wide questions across "
         "all matters and members, not a single case: firm matters and "
         "unassigned matters, team members, workload and open tasks by "
@@ -6814,14 +7044,14 @@ async def browse_function_map(
     del ctx
     allowed_names = set(tool_names) if tool_names is not None else None
     records = []
-    for tool in mcp._tool_manager.list_tools():  # noqa: SLF001 - FastMCP exposes no public list API here.
+    for tool in await mcp.list_tools():
         if tool.name == "browse_function_map":
             continue
         records.append(
             {
                 "name": tool.name,
                 "description": tool.description,
-                "inputSchema": tool.parameters,
+                "inputSchema": tool.inputSchema,
             }
         )
     visible_records = universal_function_records(records, include_chat_run_records=True)

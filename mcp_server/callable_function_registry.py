@@ -64,10 +64,106 @@ _EPONA_CHAT_RUN_TOOL_GUIDANCE = [
     },
 ]
 
+_FILEVINE_CHAT_RUN_TOOL_GUIDANCE = [
+    {
+        "name": "search_filevine_projects",
+        "operationIds": ["search-filevine-projects"],
+        "requiredInputs": [],
+        "mutatesState": False,
+        "invocationGuidance": "Search only Filevine projects visible to the authenticated user's Filevine connection. Pass the user's words as query. Use the returned projectId with the other Filevine tools; never invent one.",
+    },
+    {
+        "name": "get_filevine_project",
+        "operationIds": ["get-filevine-project"],
+        "requiredInputs": ["projectId"],
+        "mutatesState": False,
+        "invocationGuidance": "Use only a projectId returned by search_filevine_projects.",
+    },
+    {
+        "name": "list_filevine_project_notes",
+        "operationIds": ["list-filevine-project-notes"],
+        "requiredInputs": ["projectId"],
+        "mutatesState": False,
+        "invocationGuidance": "Read the project's notes and tasks to answer status, history and next-step questions.",
+    },
+    {
+        "name": "list_filevine_project_documents",
+        "operationIds": ["list-filevine-project-documents"],
+        "requiredInputs": ["projectId"],
+        "mutatesState": False,
+        "invocationGuidance": "List documents for the selected Filevine project; import one with import_filevine_document to read its contents.",
+    },
+    {
+        "name": "list_filevine_project_contacts",
+        "operationIds": ["list-filevine-project-contacts"],
+        "requiredInputs": ["projectId"],
+        "mutatesState": False,
+        "invocationGuidance": "List the project's contacts and their roles.",
+    },
+    {
+        "name": "list_filevine_project_deadlines",
+        "operationIds": ["list-filevine-project-deadlines"],
+        "requiredInputs": ["projectId"],
+        "mutatesState": False,
+        "invocationGuidance": "List the project's deadlines; flag overdue and upcoming ones.",
+    },
+    {
+        "name": "get_filevine_project_section",
+        "operationIds": ["get-filevine-project-section"],
+        "requiredInputs": ["projectId", "section"],
+        "mutatesState": False,
+        "invocationGuidance": "Read a custom Filevine section by its API selector; use collection=true for list sections.",
+    },
+    {
+        "name": "search_filevine_contacts",
+        "operationIds": ["search-filevine-contacts"],
+        "requiredInputs": ["query"],
+        "mutatesState": False,
+        "invocationGuidance": "Search the firm's Filevine contact directory. Unavailable through a firm's shared connection.",
+    },
+    {
+        "name": "filevine_api_get",
+        "operationIds": ["filevine-api-get"],
+        "requiredInputs": ["path"],
+        "mutatesState": False,
+        "invocationGuidance": "Read any Filevine API v2 path that no dedicated Filevine tool covers. Prefer the dedicated tools.",
+    },
+    {
+        "name": "import_filevine_document",
+        "operationIds": ["import-filevine-document"],
+        "requiredInputs": ["documentId", "caseId"],
+        "mutatesState": True,
+        "invocationGuidance": "Copy only the selected Filevine document into the user's Vienna case so it can be read and cited.",
+    },
+    {
+        "name": "create_filevine_note",
+        "operationIds": ["create-filevine-note"],
+        "requiredInputs": ["projectId", "body", "confirmation"],
+        "mutatesState": True,
+        "invocationGuidance": "Require the exact user confirmation CONFIRM FILEVINE UPDATE before invoking. Show the note text first. Never infer confirmation.",
+    },
+    {
+        "name": "update_filevine_project_section",
+        "operationIds": ["update-filevine-project-section"],
+        "requiredInputs": ["projectId", "section", "fields", "confirmation"],
+        "mutatesState": True,
+        "invocationGuidance": "Require the exact user confirmation CONFIRM FILEVINE UPDATE before invoking. Read the section first and show the changes. Never infer confirmation.",
+    },
+    {
+        "name": "filevine_api_write",
+        "operationIds": ["filevine-api-write"],
+        "requiredInputs": ["method", "path", "confirmation"],
+        "mutatesState": True,
+        "invocationGuidance": "Require the exact user confirmation CONFIRM FILEVINE UPDATE before invoking. Never DELETE. Prefer the dedicated Filevine tools. Never infer confirmation.",
+    },
+]
+
 _CHAT_RUN_TOOL_GUIDANCE = [
     *_EPONA_CHAT_RUN_TOOL_GUIDANCE,
+    *_FILEVINE_CHAT_RUN_TOOL_GUIDANCE,
     {
         "name": "retrieve_my_cases",
+        "mcpToolName": "list_my_cases",
         "operationIds": ["list-my-cases"],
         "appIds": ["1", "2"],
         "requiredInputs": [],
@@ -356,11 +452,13 @@ _CHAT_RUN_TOOL_GUIDANCE = [
     },
     {
         "name": "retrieve_case_timeline",
+        "mcpToolName": "list_case_timeline",
         "operationIds": ["list-case-timeline"],
         "appIds": ["1", "2"],
         "requiredInputs": ["caseId", "appId"],
         "allowCaseSelection": True,
         "mutatesState": False,
+        "mcpCallable": True,
         "invocationGuidance": (
             "Use only for official filed court events. Pass caseId and appId from the authenticated case context "
             "or an exact matching case returned by retrieve_my_cases. Request resultLimit 5 for recent entries; "
@@ -369,10 +467,12 @@ _CHAT_RUN_TOOL_GUIDANCE = [
     },
     {
         "name": "retrieve_latest_docket_entry",
+        "mcpToolName": "get_latest_docket_entry",
         "operationIds": ["get-latest-docket-entry"],
         "appIds": ["1", "2"],
         "requiredInputs": ["caseId", "appId"],
         "allowCaseSelection": True,
+        "mcpCallable": True,
         "invocationGuidance": (
             "Always pass the exact caseId and appId from the authorized case context "
             "when fetching the latest docket entry."
@@ -380,8 +480,12 @@ _CHAT_RUN_TOOL_GUIDANCE = [
     },
     {
         "name": "retrieve_public_latest_docket_entry",
+        "mcpToolName": "get_public_latest_docket_entry",
         "operationIds": ["get-public-latest-docket-entry"],
+        "appIds": ["1", "2"],
         "requiredInputs": ["caseId", "appId"],
+        "allowCaseSelection": True,
+        "mcpCallable": True,
         "invocationGuidance": (
             "Only after retrieve_latest_docket_entry failed. Pass the same caseId and appId, "
             "and say the answer came from CourtListener."
@@ -456,7 +560,8 @@ _CHAT_RUN_TOOL_GUIDANCE = [
             "Read recent messages from the authenticated app's connected WhatsApp account without requiring a case. "
             "If a case is named, use only that authorized case. Account reads include unassociated messages and "
             "messages from cases assigned to the authenticated user in this app; never expose another case's messages. "
-            "Resolve connections through list_whatsapp_connections; never ask for an opaque connection ID."
+            "Resolve a specifically selected number through list_whatsapp_connections; never ask for an opaque "
+            "connection ID."
         ),
     },
     {
@@ -1029,6 +1134,9 @@ _CHAT_RUN_EXPLICIT_CONFIRMATION_TOOLS = frozenset(
         "refresh_clio_import",
         "update_clio_matter",
         "update_clio_contact",
+        "create_filevine_note",
+        "update_filevine_project_section",
+        "filevine_api_write",
         "send_whatsapp_message",
     }
 )
@@ -1088,7 +1196,7 @@ MCP_FUNCTION_METADATA: dict[str, dict[str, Any]] = {
 MCP_FUNCTION_METADATA["retrieve_public_docket_records"] = {
     "operationIds": ["retrieve-public-docket-records"],
     "surfaces": ["intent_handler", "chat_proxy"],
-    "appIds": ["1", "2"],
+    "appIds": ["1", "2", "4"],
     "requiresCaseId": False,
     "trustedScopeBindings": {"app_id": "appId"},
     "mutatesState": False,
@@ -1670,7 +1778,8 @@ MCP_FUNCTION_METADATA["summarize_document"] = {
     "returnsInlineResult": True,
     "invocationGuidance": (
         "For a case document, pass its exact file_id, file_key, or docket_entry_id from an authorized case result "
-        "together with the trusted case_id and app_id. Do not invent or substitute a document URL or storage key."
+        "together with the trusted case_id and app_id. An optional query may state the requested summary focus; "
+        "it is task guidance only, not evidence. Do not invent or substitute a document URL or storage key."
     ),
 }
 MCP_FUNCTION_METADATA["list_case_signatures"] = {
@@ -1731,13 +1840,49 @@ MCP_FUNCTION_METADATA["retrieve_case_individuals"] = {
     "startsAsyncWorkflow": False,
     "returnsInlineResult": True,
     "invocationGuidance": (
-        "List people only from the authenticated user's roster for the authorized case. Pass the trusted case_id "
-        "and app_id from context; never supply a model-selected user identity or infer missing people or roles."
+        "For a case roster question, or when the user asks who is involved in the case, asks for parties, plaintiffs, defendants, counsel, "
+        "attorneys, judges, trustees, opposing people, or requests a roster/list of people and roles, you MUST "
+        "call retrieve_case_individuals before answering, even if names seem familiar or other context contains "
+        "docket text. Pass only the trusted case_id and app_id from this run's authorized context. Answer only "
+        "from the returned individuals, preserving recorded roles and representation; do not add people or roles "
+        "from memory, search results, or similarly named cases. If the lookup fails or returns no people, say so "
+        "and do not substitute another matter's participants. Never supply a model-selected user identity."
     ),
 }
 
 MCP_FUNCTION_METADATA["read_people_dossiers"] = {
     "appIds": ["1", "2", "3", "4", "5"],
+    "operationIds": ["read-people-dossiers"],
+    "surfaces": ["chat_proxy", "chat_run", "intent_handler", "mcp"],
+    "requiresCaseId": True,
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+    "mutatesState": False,
+    "sendsExternalMessage": False,
+    "sendsUserEmail": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "inputSchemasBySurface": {
+        "chat_proxy": {
+            "type": "object",
+            "properties": {
+                "case_id": {"type": "string"},
+                "app_id": {"type": "string"},
+                "query": {"type": "string"},
+                "name": {"type": "string"},
+                "email": {"type": "string", "format": "email"},
+            },
+            "required": ["case_id", "app_id"],
+            "additionalProperties": False,
+        },
+    },
+    "invocationGuidance": (
+        "Read only the dossier for a person associated with the authenticated case and app. Use the exact "
+        "email when the user supplied one; otherwise use a clearly identified name only when the requested "
+        "operation allows name resolution. Never invent an email or return records from another app."
+    ),
+}
+
+MCP_FUNCTION_METADATA["retrieve_case_billing_summary"] = {
     "surfaces": ["intent_handler", "chat_proxy"],
     "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
     "requiresCaseId": True,
@@ -1751,18 +1896,39 @@ MCP_FUNCTION_METADATA["read_people_dossiers"] = {
             "type": "object",
             "properties": {
                 "case_id": {"type": "string"},
-                "app_id": {"type": "string", "enum": ["1", "2", "3", "4", "5"]},
-                "name": {"type": "string"},
-                "email": {"type": "string", "format": "email"},
+                "app_id": {"type": "string"},
+                "billing_week_start": {"type": "string", "format": "date"},
+                "billing_week_end": {"type": "string", "format": "date"},
+                "date_from": {"type": "string", "format": "date"},
+                "date_to": {"type": "string", "format": "date"},
+                "result_limit": {"type": "integer", "minimum": 1},
             },
             "required": ["case_id", "app_id"],
             "additionalProperties": False,
         },
     },
     "invocationGuidance": (
-        "Read dossier context for one specifically named or emailed person on the authenticated case. "
-        "Use the trusted case_id and app_id; do not use this tool for a roster or list of people. "
-        "Use retrieve_case_individuals for recorded case contacts and roles."
+        "Read only billing totals and opportunities for the trusted case_id and app_id. Use the billing week "
+        "fields only when the user asks about a billing week; use date_from/date_to for an explicit custom "
+        "range. Otherwise rely on the service's current Monday-Sunday default. Never imply a bill was sent or "
+        "created; this operation is read-only."
+    ),
+}
+
+MCP_FUNCTION_METADATA["send_client_invoice"] = {
+    "operationIds": ["send-client-invoice"],
+    "surfaces": ["chat_proxy", "chat_run", "intent_handler", "mcp"],
+    "mutatesState": True,
+    "requiresExplicitConfirmation": True,
+    "sendsUserEmail": True,
+    "startsAsyncWorkflow": False,
+    "requiresCaseId": False,
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+    "invocationGuidance": (
+        "Use only an authenticated caseId or billId and pass appId from trusted caller context when available. "
+        "First call with confirm=false to obtain the exact invoice preview. Explain the case, billing period, "
+        "and recipient shown by the preview; do not invent or substitute a recipient. Send only after the user "
+        "explicitly confirms that preview, by calling again with confirm=true and the same invoice scope."
     ),
 }
 
@@ -1804,28 +1970,56 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
         {
             "name": "read_case_individual_dossier",
             "operationId": "read-people-dossiers",
-            "surfaces": ["intent_handler", "chat_proxy"],
-            "verification": "verified_contract_mapping",
+            "surfaces": ["chat_proxy", "intent_handler"],
             "appIds": ["1", "2", "3", "4", "5"],
+            "verification": "verified_contract_mapping",
             "requiresCaseId": True,
             "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
-            "argumentBindings": {"caseId": "case_id", "appId": "app_id"},
+            "argumentBindings": {},
             "inputSchemasBySurface": {
                 "intent_handler": {
                     "type": "object",
                     "properties": {
                         "caseId": {"type": "string"},
-                        "appId": {"type": "string", "enum": ["1", "2", "3", "4", "5"]},
+                        "appId": {"type": "string"},
                         "email": {"type": "string", "format": "email"},
                     },
                     "required": ["caseId", "appId", "email"],
-                    "additionalProperties": False,
-                },
+                }
             },
             "invocationGuidance": (
-                "This legacy caller is limited to reading the dossier for the exact email supplied by the user. "
-                "Do not replace it with a name-only lookup or list mode. User identity comes from authenticated "
-                "context; pass only the trusted case and app scope plus the requested email."
+                "For this legacy exact-email dossier read, use the authenticated caseId and appId and the "
+                "person's supplied email. Do not broaden it into a roster lookup, generate or refresh a "
+                "dossier, or substitute a name match. Django authorizes case access from the bearer token; "
+                "userId is caller context and is not forwarded as authority."
+            ),
+        },
+        {
+            "name": "people_insight",
+            "operationId": "read-people-dossiers",
+            "surfaces": ["chat_proxy", "chat_run"],
+            "verification": "verified_contract_mapping",
+            "requiresCaseId": True,
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "argumentBindings": {"includeAll": "include_all"},
+            "inputSchemasBySurface": {
+                "chat_proxy": {
+                    "type": "object",
+                    "properties": {
+                        "caseId": {"type": "string"},
+                        "appId": {"type": "string"},
+                        "name": {"type": "string"},
+                        "email": {"type": "string", "format": "email"},
+                        "includeAll": {"type": "boolean"},
+                    },
+                    "required": ["caseId", "appId"],
+                }
+            },
+            "invocationGuidance": (
+                "Use caseId and appId from authenticated context. For a dossier/profile request, use the "
+                "person's supplied email or exact name; name-based generation is allowed only for this "
+                "people_insight capability. Use includeAll only for an explicit request for the full people list. "
+                "For a case roster or counsel/party roles, use retrieve_case_individuals instead."
             ),
         },
     ),
@@ -2286,6 +2480,13 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "operationId": "list-action-items",
             "surfaces": ["chat_proxy", "intent_handler"],
             "verification": "verified_shared_operation_id",
+            "invocationGuidance": (
+                "For case task reads, use list_action_items with the authenticated caseId and appId. When a task "
+                "is overdue or its due date may depend on court scheduling, browse the universal map for the case "
+                "timeline or latest docket entry and check for a later order closing the matter or changing that "
+                "deadline. If the docket evidence is unavailable or unclear, describe the task's stored status and "
+                "date as recorded; do not present it as a currently enforceable deadline."
+            ),
         },
         {
             "name": "retrieve_company_action_items",
@@ -2705,7 +2906,7 @@ _ADDITIONAL_INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
     (
         "general_chatbot",
         "communications",
-        "Answer a matter-focused question from authorized case context or provide legal research and analysis when no specific operation applies.",  # noqa: E501
+        "Answer a matter-focused question from authorized case context or provide legal research and analysis when no specific operation applies.",
         (),
         ("intent_handler", "chat_proxy"),
     ),
@@ -3453,8 +3654,14 @@ def universal_function_records(  # noqa: C901, PLR0912, PLR0915 - explicit merge
         dispatch_targets: dict[str, dict[str, str]] = {}
         alias_targets: dict[str, dict[str, str]] = {}
         if canonical_name and record.get("mcpCallable") is True:
-            canonical_target = {"transport": "django_mcp", "operation": canonical_name}
+            canonical_target = {"transport": "django_mcp", "operation": record.get("mcpToolName") or canonical_name}
             dispatch_targets["mcp"] = canonical_target
+            declared_surfaces = record.get("surfaces")
+            if isinstance(declared_surfaces, list):
+                for surface in declared_surfaces:
+                    surface_name = str(surface or "").strip()
+                    if surface_name in {"chat_proxy", "intent_handler"}:
+                        dispatch_targets[surface_name] = dict(canonical_target)
             caller_aliases = record.get("callerAliases")
             if isinstance(caller_aliases, list):
                 for alias in caller_aliases:

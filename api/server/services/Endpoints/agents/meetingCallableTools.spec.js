@@ -37,6 +37,50 @@ describe('addMeetingCallableTools', () => {
     expect(agent.tools).toEqual(['retrieve_public_docket_records_mcp_juristai-django']);
   });
 
+  it('binds canonical account and case lookup records to their registered MCP tool names', () => {
+    const agent = { tools: [] };
+    const meetingRequest = {
+      juristaiToolContext: {
+        user: { appId: '1' },
+        availableTools: [
+          {
+            name: 'retrieve_my_cases',
+            mcpToolName: 'list_my_cases',
+            mcpCallable: true,
+            appIds: ['1', '2'],
+          },
+          {
+            name: 'retrieve_case_timeline',
+            mcpToolName: 'list_case_timeline',
+            mcpCallable: true,
+            appIds: ['1', '2'],
+          },
+          {
+            name: 'retrieve_latest_docket_entry',
+            mcpToolName: 'get_latest_docket_entry',
+            mcpCallable: true,
+            appIds: ['1', '2'],
+          },
+          {
+            name: 'retrieve_public_latest_docket_entry',
+            mcpToolName: 'get_public_latest_docket_entry',
+            mcpCallable: true,
+            appIds: ['1', '2'],
+          },
+        ],
+      },
+    };
+
+    addMeetingCallableTools(agent, meetingRequest, true);
+
+    expect(agent.tools).toEqual([
+      'list_my_cases_mcp_juristai-django',
+      'list_case_timeline_mcp_juristai-django',
+      'get_latest_docket_entry_mcp_juristai-django',
+      'get_public_latest_docket_entry_mcp_juristai-django',
+    ]);
+  });
+
   it('leaves ordinary turns unchanged even if a tool context is present', () => {
     const agent = { tools: [] };
 
