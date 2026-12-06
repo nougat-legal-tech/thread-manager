@@ -39,6 +39,9 @@ def test_people_dossier_tool_description_routes_roster_questions_to_roster_looku
     assert "case roster" in dossier_description
     assert "retrieve_case_individuals" in dossier_description
     assert "case roster" in roster_description
+    assert "use this tool before answering" in roster_description.casefold()
+    assert "do not answer from memory" in roster_description.casefold()
+    assert "similarly named case" in roster_description.casefold()
     assert "courtlistener parties" in roster_description.casefold()
     assert "bankruptcy trustees" in roster_description.casefold()
     assert "recorded roles" in roster_description.casefold()

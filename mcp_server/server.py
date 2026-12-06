@@ -2026,8 +2026,12 @@ async def read_people_dossiers(
 
 @mcp.tool(
     description=(
-        "Return the authenticated user's case roster: list case contacts, CourtListener parties, counsel, judges, "
-        "and bankruptcy trustees with their recorded roles."
+        "For a case roster question, or when a user asks who is involved in a case, asks for parties, plaintiffs, "
+        "defendants, counsel, attorneys, judges, trustees, opposing people, or a list of people and roles, use this "
+        "tool before answering. "
+        "Return only the authenticated user's roster for the authorized case: case contacts, CourtListener parties, "
+        "counsel, judges, and bankruptcy trustees with their recorded roles. Do not answer from memory or substitute "
+        "participants from a similarly named case; if the lookup fails or is empty, say so."
     ),
 )
 async def retrieve_case_individuals(ctx: Context, case_id: str, app_id: str) -> dict:
