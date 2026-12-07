@@ -1820,9 +1820,11 @@ async def map_inbox_review_thread(
 
 @mcp.tool(
     description=(
-        "Fetch official operational docket timeline entries for a case. Use this only for filed court events "
-        "and docket activity. It is not the AI-generated, source-cited factual chronology; use "
-        "get_case_factual_timeline or search_case_factual_timeline when the user asks about events described "
+        "Fetch official operational docket timeline entries for a case (newest first). Use this only for filed "
+        "court events and docket activity. Supports pagination via result_limit (1-100, default 25) and "
+        "result_offset (default 0), plus optional text filtering via contains; follow nextOffset until it is "
+        "null when retrieving the complete docket. It is not the AI-generated, source-cited factual chronology; "
+        "use get_case_factual_timeline or search_case_factual_timeline when the user asks about events described "
         "in case documents."
     )
 )
@@ -1830,21 +1832,18 @@ async def list_case_timeline(
     ctx: Context,
     case_id: str,
     app_id: str | None = None,
-    result_limit: int = 25,
-    result_offset: int = 0,
+    result_limit: int | None = None,
+    result_offset: int | None = None,
     contains: str | None = None,
 ) -> dict:
-    return await _get(
-        ctx,
-        "/api/case-timeline/",
-        {
-            "caseId": case_id,
-            "appId": app_id,
-            "resultLimit": result_limit,
-            "resultOffset": result_offset,
-            "contains": contains,
-        },
-    )
+    params: dict[str, Any] = {"caseId": case_id, "appId": app_id}
+    if result_limit is not None:
+        params["resultLimit"] = result_limit
+    if result_offset is not None:
+        params["resultOffset"] = result_offset
+    if contains is not None:
+        params["contains"] = contains
+    return await _get(ctx, "/api/case-timeline/", params)
 
 
 @mcp.tool(
@@ -2981,31 +2980,32 @@ async def get_seriesai_company_details(
 
 @mcp.tool(
     description=(
-        "Advance an authorized SeriesAI company's lifecycle stage. On Slack, preview first; "
-        "only set approved=true after the user explicitly approves the proposed stage."
+        "Preview or advance an authorized SeriesAI company's lifecycle stage. For a Slack read-only "
+        "request to move forward one stage, call with dryRun=true and omit lifecycleStage; the preview "
+        "returns the current stage, proposed next stage, and source without writing. For an explicitly "
+        "requested target stage, include lifecycleStage with dryRun=true. Only set approved=true after "
+        "the user explicitly approves the exact proposed stage."
     ),
 )
 async def advance_lifecycle_stage(
     ctx: Context,
     caseId: str,  # noqa: N803 - MCP schema exposes camelCase fields.
     appId: str,  # noqa: N803 - MCP schema exposes camelCase fields.
-    lifecycleStage: str,  # noqa: N803 - MCP schema exposes camelCase fields.
+    lifecycleStage: str | None = None,  # noqa: N803 - MCP schema exposes camelCase fields.
     dryRun: bool = False,  # noqa: N803 - preserve the IntentHandler preview contract.
     approved: bool = False,
 ) -> dict:
     """Advance a scoped company's lifecycle stage and add its timeline event."""
-    return await _post(
-        ctx,
-        "/api/tools/execute/",
-        {
-            "toolName": "advanceLifecycleStage",
-            "organizationId": caseId,
-            "appId": appId,
-            "lifecycleStage": lifecycleStage,
-            "dryRun": dryRun,
-            "approved": approved,
-        },
-    )
+    payload = {
+        "toolName": "advanceLifecycleStage",
+        "organizationId": caseId,
+        "appId": appId,
+        "dryRun": dryRun,
+        "approved": approved,
+    }
+    if lifecycleStage is not None:
+        payload["lifecycleStage"] = lifecycleStage
+    return await _post(ctx, "/api/tools/execute/", payload)
 
 
 @mcp.tool(
@@ -6548,8 +6548,9 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
         "thing. Never use it for booking meetings or availability. "
         "cadence: {frequency: hourly|daily|weekdays|weekly|monthly|once|interval|cron, hour 0-23, minute 0-59, "
         "daysOfWeek [0=Monday..6=Sunday] for weekly, dayOfMonth 1-31 for monthly with optional shortMonthPolicy "
-        "last_day or skip, runAt ISO date-time with an offset or localRunAt YYYY-MM-DDTHH:MM for once}. Use the "
-        "user's named time zone for localRunAt. If the server rejects a skipped clock time, ask for a new time. "
+        "last_day or skip, runAt ISO date-time with an offset or localRunAt YYYY-MM-DDTHH:MM for once}. "
+        "Set time_zone when the user names a zone. Otherwise omit it to use the saved account zone. "
+        "If the server needs a zone or rejects a skipped clock time, ask the user before retrying. "
         "For recurring jobs, optional startsAt and endsAt are ISO timestamps with offsets. "
         "Use localStartsAt and localEndsAt for date-times in the saved time zone. Show both limits in the preview. "
         "For interval use everyMinutes 5-1440, optionally anchorAt as an ISO timestamp with an offset, "
@@ -6563,7 +6564,11 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
         "once per member, as that member, so each person's copy is built only from what they can already see - "
         "word the prompt for 'my' data, not one person's. action_policy defaults to read_only. Set it to "
         "task_execution only when the user explicitly asks Vienna to work through tasks; that option is limited "
-        "to a personal agent_prompt and permits only safe single-task updates. Always show the preview and ask "
+        "to a personal agent_prompt and permits only safe single-task updates. Set it to draft_generation when "
+        "the user explicitly asks Vienna to automatically prepare unsent drafts (such as motion or filing "
+        "responses across their cases or a team's cases) for review; draft_generation is available for personal, "
+        "team, and legal_team agent_prompt automations and never sends messages or files with a court. Always "
+        "show the preview and ask "
         "the user to confirm before activation. For private scheduled legal research, use public_research_query "
         "instead of prompt. Set either research_case_id for one matter or research_matter_selector to "
         "my_active_matters for a recurring job across the user's currently active assignments. Show the "
@@ -6652,7 +6657,8 @@ async def suggest_automations(ctx: Context, app_id: str) -> dict:
     description=(
         "Draft one of the templates returned by suggest_automations for the user. Like propose_automation, this "
         "ONLY saves a proposal and returns a preview: show the preview and ask the user to confirm, then call "
-        "manage_automation(action=confirm). Pass the user's time_zone when you know it."
+        "manage_automation(action=confirm). Pass time_zone if the user names one. Otherwise use the saved "
+        "account zone by omitting time_zone. Ask the user if the server needs a zone."
     )
 )
 async def use_automation_template(

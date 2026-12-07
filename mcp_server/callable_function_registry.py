@@ -460,9 +460,10 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "mutatesState": False,
         "mcpCallable": True,
         "invocationGuidance": (
-            "Use only for official filed court events. Pass caseId and appId from the authenticated case context "
-            "or an exact matching case returned by retrieve_my_cases. Request resultLimit 5 for recent entries; "
-            "if the case is ambiguous, ask before calling."
+            "Use only for official filed court events (newest first). Pass caseId and appId from the authenticated "
+            "case context or an exact matching case returned by retrieve_my_cases. Request resultLimit 5 for recent "
+            "entries, or page through the full docket with resultLimit up to 100 and resultOffset following "
+            "nextOffset until null (optionally filtering with contains); if the case is ambiguous, ask before calling."
         ),
     },
     {

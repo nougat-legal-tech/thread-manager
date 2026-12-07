@@ -923,6 +923,30 @@ def test_lifecycle_classifier_is_in_documents_research_and_requires_approval(mon
     assert captured["payload"]["text_ready_attachments"] == [{"filename": "bylaws.pdf", "text": "signed text"}]
 
 
+def test_lifecycle_stage_next_stage_preview_omits_unprovided_target(monkeypatch):
+    captured = {}
+
+    async def fake_post(ctx, path, payload):
+        captured.update(ctx=ctx, path=path, payload=payload)
+        return {"status": "preview"}
+
+    monkeypatch.setattr(server, "_post", fake_post)
+    ctx = object()
+    result = _run_immediate(server.advance_lifecycle_stage(
+        ctx, "company-1", "4", lifecycleStage=None, dryRun=True, approved=False,
+    ))
+
+    assert result == {"status": "preview"}
+    assert captured["path"] == "/api/tools/execute/"
+    assert captured["payload"] == {
+        "toolName": "advanceLifecycleStage",
+        "organizationId": "company-1",
+        "appId": "4",
+        "dryRun": True,
+        "approved": False,
+    }
+
+
 def test_in_house_category_map_preserves_required_idempotency_inputs():
     selected = _run_immediate(server.browse_function_map(object(), "contracts_workflows"))
     records = {record["name"]: record for record in selected["functions"]}
