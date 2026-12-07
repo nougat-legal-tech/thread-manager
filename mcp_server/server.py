@@ -866,10 +866,14 @@ async def _post(ctx: Context, path: str, body: dict) -> dict[str, Any]:
     async with _client(_token(ctx)) as c:
         resolved_path = _resolve_path(path)
         body = _with_client_id(resolved_path, body)
+        request = getattr(getattr(ctx, "request_context", None), "request", None)
+        headers = getattr(request, "headers", None) or {}
+        grant = headers.get("x-vienna-scheduled-motion") if path == "/api/generate-motion/" else None
+        options = {"headers": {"X-Vienna-Scheduled-Motion": grant}} if grant else {}
         r = await _checked(
             "POST",
             resolved_path,
-            lambda: c.post(resolved_path, content=json.dumps(body)),
+            lambda: c.post(resolved_path, content=json.dumps(body), **options),
             _readback_for(c, "POST", resolved_path, body),
         )
         return r.json()

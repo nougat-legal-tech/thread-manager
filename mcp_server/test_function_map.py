@@ -589,9 +589,9 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
     bulk_action_tool = next(tool for tool in registered_tools if tool.name == "bulk_edit_case_action_items")
     assert "assigned_to" in bulk_action_tool.parameters.get("properties", {})
     lifecycle_tool = next(tool for tool in registered_tools if tool.name == "advance_lifecycle_stage")
-    assert {"caseId", "appId", "lifecycleStage"}.issubset(
-        set(lifecycle_tool.parameters.get("required", [])),
-    )
+    lifecycle_required = set(lifecycle_tool.parameters.get("required", []))
+    assert {"caseId", "appId"}.issubset(lifecycle_required)
+    assert "lifecycleStage" not in lifecycle_required
     for name in (
         "get_seriesai_cap_table_state",
         "list_seriesai_document_templates",
@@ -721,7 +721,6 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
         "case_management": {
             "delete_case_individual",
             "named_case_scope",
-            "read_case_individual_dossier",
             "retrieve_case_individuals",
             "update_case_individual",
         },
@@ -735,6 +734,12 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
         inventory_category = _run_immediate(server.browse_function_map(object(), category_id))
         inventory_records = {record["name"]: record for record in inventory_category["functions"]}
         assert expected_names <= inventory_records.keys()
+        if category_id == "case_management":
+            # This legacy caller name maps to the canonical MCP dossier reader;
+            # it must not appear as a duplicate inventory row.
+            assert "read_case_individual_dossier" not in inventory_records
+            dossier_aliases = inventory_records["read_people_dossiers"]["callerAliases"]
+            assert "read_case_individual_dossier" in {alias["name"] for alias in dossier_aliases}
         if category_id == "documents_research":
             # The old name belongs to its MCP tool now: an alias there, not a second row.
             assert "lawsuit_generation" not in inventory_records

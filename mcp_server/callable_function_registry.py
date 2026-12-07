@@ -154,7 +154,7 @@ _FILEVINE_CHAT_RUN_TOOL_GUIDANCE = [
         "operationIds": ["filevine-api-write"],
         "requiredInputs": ["method", "path", "confirmation"],
         "mutatesState": True,
-        "invocationGuidance": "Require the exact user confirmation CONFIRM FILEVINE UPDATE before invoking. Never DELETE. Prefer the dedicated Filevine tools. Never infer confirmation.",
+        "invocationGuidance": "For POST, PATCH or PUT, show the exact change and require the user to type CONFIRM FILEVINE UPDATE. For DELETE, identify the exact record and consequences, then require the distinct phrase CONFIRM FILEVINE DELETE. Never infer confirmation; prefer dedicated Filevine tools.",
     },
 ]
 
