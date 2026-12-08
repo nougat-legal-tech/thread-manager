@@ -868,7 +868,14 @@ async def _post(ctx: Context, path: str, body: dict) -> dict[str, Any]:
         body = _with_client_id(resolved_path, body)
         request = getattr(getattr(ctx, "request_context", None), "request", None)
         headers = getattr(request, "headers", None) or {}
-        grant = headers.get("x-vienna-scheduled-motion") if path == "/api/generate-motion/" else None
+        grant = (
+            headers.get("x-vienna-scheduled-motion")
+            if (
+                path in {"/api/generate-motion/", "/api/generate-lawsuit/", "/api/finish-drafts-step/"}
+                or (path == "/api/tools/execute/" and body.get("toolName") == "generateDocument")
+            )
+            else None
+        )
         options = {"headers": {"X-Vienna-Scheduled-Motion": grant}} if grant else {}
         r = await _checked(
             "POST",

@@ -197,6 +197,34 @@ def test_function_map_returns_category_table_of_contents_then_selected_schemas()
     assert all(record["name"] != "browse_function_map" for record in selected["functions"])
 
 
+def test_function_map_indexes_every_registered_mcp_tool_once_with_its_schema():
+    registered_tools = {
+        tool.name: tool
+        for tool in server.mcp._tool_manager.list_tools()
+        if tool.name != "browse_function_map"
+    }
+    index = _run_immediate(server.browse_function_map(object()))
+
+    records = {}
+    records_by_mcp_tool = {}
+    for category in index["categories"]:
+        selected = _run_immediate(server.browse_function_map(object(), category["id"]))
+        for record in selected["functions"]:
+            if record.get("mcpCallable") is not True:
+                continue
+            assert record["name"] not in records, f"MCP tool appears in multiple map categories: {record['name']}"
+            records[record["name"]] = record
+            mcp_tool_name = record.get("mcpToolName") or record["name"]
+            assert mcp_tool_name in registered_tools, f"Map entry targets an unregistered MCP tool: {record['name']}"
+            records_by_mcp_tool.setdefault(mcp_tool_name, []).append(record)
+
+    assert set(records_by_mcp_tool) == set(registered_tools)
+    for name, tool in registered_tools.items():
+        canonical_records = [record for record in records_by_mcp_tool[name] if record["name"] == name]
+        assert len(canonical_records) == 1
+        assert canonical_records[0]["inputSchema"] == tool.parameters
+
+
 def test_recent_company_ops_calls_remain_navigable_without_practice_mcp_handlers():
     index = _run_immediate(server.browse_function_map(object()))
     category_records = {}
