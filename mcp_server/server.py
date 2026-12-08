@@ -871,8 +871,16 @@ async def _post(ctx: Context, path: str, body: dict) -> dict[str, Any]:
         grant = (
             headers.get("x-vienna-scheduled-motion")
             if (
-                path in {"/api/generate-motion/", "/api/generate-lawsuit/", "/api/finish-drafts-step/"}
-                or (path == "/api/tools/execute/" and body.get("toolName") == "generateDocument")
+                path
+                in {
+                    "/api/generate-motion/",
+                    "/api/generate-lawsuit/",
+                    "/api/finish-drafts-step/",
+                    "/api/generate-case-summary/",
+                }
+                or (path == "/api/tools/execute/" and body.get("toolName") in {"generateDocument", "triggerSafeDraft"})
+                or re.fullmatch(r"/api/core/document-processing-runs/chronology/[^/]+/", path)
+                or (path == "/api/core/graphql/" and body.get("operationName") == "GenerateMeetingPrep")
             )
             else None
         )
