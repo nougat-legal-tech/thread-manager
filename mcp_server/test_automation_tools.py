@@ -68,6 +68,27 @@ def test_propose_research_for_current_active_matters(calls, include_files):
     assert payload["delivery"] == {"channels": ["in_app"]}
 
 
+def test_propose_research_that_watches_a_motion(calls):
+    _run(
+        server.propose_automation(
+            object(),
+            name="Motion to dismiss authority",
+            cadence=WEEKLY,
+            app_id="2",
+            research_case_id="case-1",
+            public_research_query="Rule 12(b)(6) plausibility",
+            research_motion="motion to dismiss",
+        )
+    )
+    [(_method, _path, payload)] = calls
+    assert payload["spec"] == {
+        "harnessId": "legal_research",
+        "caseId": "case-1",
+        "publicQuery": "Rule 12(b)(6) plausibility",
+        "motion": "motion to dismiss",
+    }
+
+
 def test_propose_sends_a_prompt_automation_to_the_proposal_endpoint(calls):
     cadence = {
         **WEEKLY,

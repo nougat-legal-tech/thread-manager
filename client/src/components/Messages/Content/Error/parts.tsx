@@ -206,13 +206,14 @@ export function useErrorEndpoint(source?: ErrorSource, payloadEndpoint?: string)
       ? (chat?.conversation?.agent_id ?? undefined)
       : undefined;
   const partAgentId = source?.partAgentId;
+  const partEndpoint = source?.partEndpoint;
 
   return useMemo(() => {
     const agentRow = partAgentId != null || isAgentsEndpoint(rowEndpoint);
     const agentIdentity = agentRow
       ? resolveAgentRow(agentsMap, { partAgentId, rowModel, conversationAgentId })
       : undefined;
-    const rowProvider = agentRow ? agentIdentity?.endpoint : rowEndpoint;
+    const rowProvider = partEndpoint ?? (agentRow ? agentIdentity?.endpoint : rowEndpoint);
     const endpoint = payloadEndpoint ?? rowProvider;
     const endpointType = endpoint
       ? (getEndpointField(endpointsConfig, endpoint, 'type') as EModelEndpoint | undefined)
@@ -237,6 +238,7 @@ export function useErrorEndpoint(source?: ErrorSource, payloadEndpoint?: string)
     rowModel,
     conversationAgentId,
     partAgentId,
+    partEndpoint,
     payloadEndpoint,
     agentsMap,
     endpointsConfig,

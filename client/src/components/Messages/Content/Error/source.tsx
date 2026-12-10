@@ -6,6 +6,8 @@ import { useMessageContext } from '~/Providers/MessageContext';
 
 /** The fields of a message that say who produced a failure and when. */
 export type ErrorSource = Pick<TMessage, 'endpoint' | 'model' | 'createdAt'> & {
+  /** Provider endpoint stamped on this error part, which may differ from the row endpoint. */
+  partEndpoint?: string;
   /**
    * The agent that ran the failing part: the agent of its own lane in a parallel run, otherwise
    * the agent a handoff earlier in the row made active.
@@ -13,12 +15,14 @@ export type ErrorSource = Pick<TMessage, 'endpoint' | 'model' | 'createdAt'> & {
   partAgentId?: string;
 };
 
-/** Where a row's content changes agents, and which error parts name their own. */
+/** Agent handoffs and provider identities recorded at their positions in a row. */
 type AgentPositions = {
   /** Positions of `AGENT_UPDATE` parts, in content order. */
   handoffs: Array<{ index: number; agentId: string }>;
   /** Error parts a parallel run stamped with the agent of their lane, by position. */
   owners: Record<number, string>;
+  /** Provider endpoints stamped on error parts, by position. */
+  endpoints: Record<number, string>;
 };
 
 type RowSource = { source: ErrorSource; positions: AgentPositions };
@@ -26,11 +30,16 @@ type RowSource = { source: ErrorSource; positions: AgentPositions };
 const ErrorSourceContext = createContext<RowSource | undefined>(undefined);
 
 function findAgentPositions(content: TMessage['content']): AgentPositions {
-  const positions: AgentPositions = { handoffs: [], owners: {} };
+  const positions: AgentPositions = { handoffs: [], owners: {}, endpoints: {} };
   for (let index = 0; index < (content?.length ?? 0); index++) {
     const part = content?.[index];
-    if (part?.type === ContentTypes.ERROR && part.agentId) {
-      positions.owners[index] = part.agentId;
+    if (part?.type === ContentTypes.ERROR) {
+      if (part.agentId) {
+        positions.owners[index] = part.agentId;
+      }
+      if (typeof part.endpoint === 'string' && part.endpoint.trim()) {
+        positions.endpoints[index] = part.endpoint;
+      }
       continue;
     }
     if (part?.type !== ContentTypes.AGENT_UPDATE) {
@@ -72,7 +81,7 @@ function findPartAgent(
  *
  * One row can hold several agents' work: a sequential run hands off through `AGENT_UPDATE` parts,
  * and a parallel run stamps each part with the agent of its lane. The row therefore also records
- * where those agents sit, and an error part resolves its own agent from its position (the
+ * where those agents sit, and an error part resolves its provider or agent from its position (the
  * absolute `partIndex` its `MessageContext` carries). The positions are keyed by value: a
  * streaming row, whose content changes on every token, keeps one context value until an agent
  * position actually changes, so its error parts do not re-render in between.
@@ -105,6 +114,13 @@ export function useErrorSource(): ErrorSource | undefined {
       return undefined;
     }
     const partAgentId = partIndex == null ? undefined : findPartAgent(row.positions, partIndex);
-    return partAgentId == null ? row.source : { ...row.source, partAgentId };
+    const partEndpoint = partIndex == null ? undefined : row.positions.endpoints[partIndex];
+    return partAgentId == null && partEndpoint == null
+      ? row.source
+      : {
+          ...row.source,
+          ...(partAgentId != null && { partAgentId }),
+          ...(partEndpoint != null && { partEndpoint }),
+        };
   }, [row, partIndex]);
 }

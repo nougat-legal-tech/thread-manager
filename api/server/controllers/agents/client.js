@@ -5254,8 +5254,10 @@ class AgentClient extends BaseClient {
           provider: this.options.agent?.provider,
           hasYouTubeVideo: this.injectedYouTubeVideo,
         });
+        const errorEndpoint = this.options.agent?.provider ?? this.options.endpoint;
         this.contentParts.push({
           type: ContentTypes.ERROR,
+          ...(errorEndpoint != null && { endpoint: errorEndpoint }),
           [ContentTypes.ERROR]:
             videoError ??
             terminalRunError.getUserFacingError(err, () =>

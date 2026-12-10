@@ -123,6 +123,7 @@ import { PARTIAL_RESOLVED_CONVERSATION } from './guard';
 import { applyBackgroundToolCalls } from './background';
 import { applyTurnDelivery } from './files/delivery';
 import { generateArtifactsPrompt } from '~/prompts';
+import { bedrockOpenAIProfile } from './fallback';
 import { getProviderConfig } from '~/endpoints';
 import { primeResources } from './resources';
 
@@ -2267,7 +2268,16 @@ export async function initializeAgent(
 
   const modelParameters = { ...options.llmConfig } as Record<string, unknown>;
   if (agent.provider === Providers.OPENAI || agent.provider === Providers.AZURE) {
+    const sameModelOnBedrock = bedrockOpenAIProfile(modelParameters.model);
     const providerFallbacks = [
+      ...(sameModelOnBedrock
+        ? [
+            {
+              provider: Providers.BEDROCK,
+              clientOptions: { model: sameModelOnBedrock, maxTokens: 4096 },
+            },
+          ]
+        : []),
       {
         provider: Providers.ANTHROPIC,
         clientOptions: { model: 'claude-haiku-5-5', maxTokens: 4096 },

@@ -6594,7 +6594,9 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
         "matching count and per-run limit from matterSelectorPreview. Use only a public legal question with "
         "no personal or confidential matter details. Show the exact question and keep delivery in_app. "
         "Set include_matter_files only if the user explicitly asks to also search indexed files in the matter. "
-        "If the API says matter file research is unavailable, ask before switching to public sources only."
+        "If the API says matter file research is unavailable, ask before switching to public sources only. "
+        "When the user ties the research to a pending motion in one chosen matter, set research_motion to a short "
+        "name for it (such as 'motion to dismiss'); each run then skips once the docket shows it was decided."
     )
 )
 async def propose_automation(
@@ -6615,11 +6617,13 @@ async def propose_automation(
     public_research_query: str | None = None,
     research_matter_selector: Literal["my_active_matters"] | None = None,
     include_matter_files: bool = False,
+    research_motion: str | None = None,
 ) -> dict:
     """Save an automation proposal; the user must confirm before it runs."""
     spec = {"reportId": report_id} if kind == "report" else {"prompt": prompt}
     if include_matter_files or any(
-        value is not None for value in (research_case_id, public_research_query, research_matter_selector)
+        value is not None
+        for value in (research_case_id, public_research_query, research_matter_selector, research_motion)
     ):
         spec = {
             "harnessId": "legal_research",
@@ -6631,6 +6635,8 @@ async def propose_automation(
             spec["matterSelector"] = research_matter_selector
         if include_matter_files:
             spec["includeMatterFiles"] = True
+        if research_motion:
+            spec["motion"] = research_motion
         if not delivery_channels:
             delivery_channels = ["in_app"]
     body = {

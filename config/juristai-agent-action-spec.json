@@ -6485,6 +6485,610 @@
           }
         ]
       }
+    },
+    "/api/core/integrations/filevine/api/": {
+      "get": {
+        "operationId": "filevine-api-get",
+        "description": "Generic read (GET) and confirmed write (POST) against any Filevine v2 path.",
+        "summary": "Read any Filevine API v2 path not covered by the other Filevine tools.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filevine v2 path, e.g. Projects/123/Forms/intake.",
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      },
+      "post": {
+        "operationId": "filevine-api-write",
+        "description": "Generic read (GET) and confirmed write (POST) against any Filevine v2 path.",
+        "summary": "Confirmed POST, PATCH, PUT or DELETE to a Filevine API v2 path. DELETE requires separate destructive confirmation.",
+        "tags": ["llm-tools"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineApiWrite"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineApiWrite"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineApiWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/contacts/": {
+      "get": {
+        "operationId": "search-filevine-contacts",
+        "summary": "Search Filevine contacts.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum results (1-200)."
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Words to match; pass the user's words."
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/documents/{document_id}/import/": {
+      "post": {
+        "operationId": "import-filevine-document",
+        "summary": "Copy one Filevine document into a Vienna case so it can be read and searched.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineImportDocument"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineImportDocument"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineImportDocument"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/projects/": {
+      "get": {
+        "operationId": "search-filevine-projects",
+        "summary": "Search Filevine projects (cases) visible to the user's Filevine connection.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "includeArchived",
+            "schema": {
+              "type": "string"
+            },
+            "description": "true to include archived projects."
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum results (1-200)."
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Words to match; pass the user's words."
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/projects/{project_id}/": {
+      "get": {
+        "operationId": "get-filevine-project",
+        "summary": "Get one Filevine project: client, phase, type, team and link.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/projects/{project_id}/contacts/": {
+      "get": {
+        "operationId": "list-filevine-project-contacts",
+        "summary": "List the people on a Filevine project.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum results (1-200)."
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/projects/{project_id}/deadlines/": {
+      "get": {
+        "operationId": "list-filevine-project-deadlines",
+        "summary": "List deadlines on a Filevine project.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum results (1-200)."
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/projects/{project_id}/documents/": {
+      "get": {
+        "operationId": "list-filevine-project-documents",
+        "summary": "List documents in a Filevine project.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum results (1-200)."
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Words to match; pass the user's words."
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/projects/{project_id}/notes/": {
+      "get": {
+        "operationId": "list-filevine-project-notes",
+        "summary": "List notes and tasks on a Filevine project, newest first.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Maximum results (1-200)."
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Words to match; pass the user's words."
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      },
+      "post": {
+        "operationId": "create-filevine-note",
+        "summary": "Add a note, or a task when an assignee or target date is given, to a Filevine project.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineCreateNote"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineCreateNote"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FilevineCreateNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
+    "/api/core/integrations/filevine/projects/{project_id}/sections/{section}/": {
+      "get": {
+        "operationId": "get-filevine-project-section",
+        "summary": "Read a custom section (form or collection) of a Filevine project.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "collection",
+            "schema": {
+              "type": "string"
+            },
+            "description": "true when the section is a collection (list of items)."
+          },
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      },
+      "patch": {
+        "operationId": "update-filevine-project-section",
+        "summary": "Update fields in a custom form section of a Filevine project.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "section",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "tags": ["llm-tools"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedFilevineUpdateSection"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedFilevineUpdateSection"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchedFilevineUpdateSection"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "No response body"
+          }
+        },
+        "x-llm-callable": true
+      }
     }
   },
   "components": {
@@ -9265,6 +9869,79 @@
         "enum": ["1", "2", "3", "4", "5"],
         "type": "string",
         "description": "* `1` - 1\n* `2` - 2\n* `3` - 3\n* `4` - 4\n* `5` - 5"
+      },
+      "PatchedFilevineUpdateSection": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "type": "string",
+            "description": "Must be exactly CONFIRM FILEVINE UPDATE, typed by the user."
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "FilevineCreateNote": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "type": "string",
+            "description": "Must be exactly CONFIRM FILEVINE UPDATE, typed by the user."
+          },
+          "body": {
+            "type": "string"
+          },
+          "assigneeUserId": {
+            "type": "string"
+          },
+          "targetDate": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": ["body", "confirmation"]
+      },
+      "FilevineImportDocument": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string"
+          }
+        },
+        "required": ["caseId"]
+      },
+      "FilevineApiWrite": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfirmationEnum"
+              }
+            ],
+            "description": "Choose the exact phrase the user typed after reviewing the target and change.\n\n* `CONFIRM FILEVINE UPDATE` - CONFIRM FILEVINE UPDATE\n* `CONFIRM FILEVINE DELETE` - CONFIRM FILEVINE DELETE"
+          },
+          "method": {
+            "$ref": "#/components/schemas/MethodEnum"
+          },
+          "path": {
+            "type": "string"
+          },
+          "body": {}
+        },
+        "required": ["confirmation", "method", "path"]
+      },
+      "MethodEnum": {
+        "enum": ["POST", "PATCH", "PUT", "DELETE"],
+        "type": "string",
+        "description": "* `POST` - POST\n* `PATCH` - PATCH\n* `PUT` - PUT\n* `DELETE` - DELETE"
+      },
+      "ConfirmationEnum": {
+        "enum": ["CONFIRM FILEVINE UPDATE", "CONFIRM FILEVINE DELETE"],
+        "type": "string",
+        "description": "* `CONFIRM FILEVINE UPDATE` - CONFIRM FILEVINE UPDATE\n* `CONFIRM FILEVINE DELETE` - CONFIRM FILEVINE DELETE"
       }
     }
   }

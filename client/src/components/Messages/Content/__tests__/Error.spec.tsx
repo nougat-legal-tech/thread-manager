@@ -987,6 +987,31 @@ describe('Error — saved agents', () => {
     expect(document.body.textContent).not.toContain('agent_research');
   });
 
+  it('uses the provider stamped on a persisted error part when the row only identifies the agent', () => {
+    const failedRow = {
+      ...agentRow,
+      content: [
+        {
+          type: ContentTypes.ERROR,
+          error: 'The model provider could not complete this request.',
+          endpoint: 'Mock Provider A',
+        },
+      ],
+    } as TMessage;
+    renderError(
+      {
+        type: 'upstream_model_error',
+        message: 'E2E forced stream error',
+      },
+      undefined,
+      { source: failedRow, partIndex: 0 },
+    );
+
+    expect(
+      screen.getByText(localized('com_error_provider_failed', 'Mock Provider A')),
+    ).toBeInTheDocument();
+  });
+
   /** An ephemeral agent's row stores the model itself, since there is no agent id to store. */
   it("keeps an agents row's recorded model when no saved agent resolves", () => {
     renderError({ type: ErrorTypes.REFUSAL }, {

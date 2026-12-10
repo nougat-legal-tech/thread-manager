@@ -333,6 +333,45 @@ describe('initializeAgent — execution context', () => {
     ]);
   });
 
+  it('tries the same OpenAI model on Bedrock before Claude', async () => {
+    const { agent, req, res, loadTools, db } = createMocks();
+    mockGetProviderConfig.mockReturnValue({
+      overrideProvider: Providers.OPENAI,
+      getOptions: jest.fn().mockResolvedValue({
+        llmConfig: { model: 'gpt-5.4-mini', maxTokens: 2048 },
+      }),
+    });
+
+    const result = await initializeAgent(
+      {
+        req,
+        res,
+        agent,
+        loadTools,
+        endpointOption: { endpoint: EModelEndpoint.agents },
+        allowedProviders: new Set([agent.provider]),
+        isInitialAgent: true,
+      },
+      db,
+    );
+
+    expect((result.model_parameters as { fallbacks?: object[] } | undefined)?.fallbacks).toEqual([
+      {
+        provider: Providers.BEDROCK,
+        clientOptions: { model: 'us.openai.gpt-5.4', maxTokens: 4096 },
+      },
+      {
+        provider: Providers.ANTHROPIC,
+        clientOptions: { model: 'claude-haiku-5-5', maxTokens: 4096 },
+        maxContextTokens: 100_000,
+      },
+      {
+        provider: Providers.BEDROCK,
+        clientOptions: { model: 'amazon.nova-pro-v1:0', maxTokens: 4096 },
+      },
+    ]);
+  });
+
   it('keeps non-OpenAI agent providers on their configured fallback chain', async () => {
     const { agent, req, res, loadTools, db } = createMocks({ provider: Providers.ANTHROPIC });
     const configuredFallback = {

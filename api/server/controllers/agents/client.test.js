@@ -3165,6 +3165,7 @@ describe('AgentClient - startup telemetry', () => {
     );
     expect(client.contentParts).toContainEqual({
       type: ContentTypes.ERROR,
+      endpoint: EModelEndpoint.openAI,
       [ContentTypes.ERROR]:
         'The model provider could not complete this request.\n' +
         JSON.stringify({ type: 'upstream_model_error', status: 500 }),
