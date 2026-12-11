@@ -2443,6 +2443,10 @@ async def update_case_individual(
             "changes": changes,
             "message": "Review these exact contact changes and ask the user to approve. Nothing has been saved.",
         }
+    if not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This contact update needs the person's own confirmation. Show the scoped preview and ask them to approve it."
+        )
 
     individual_input.update(changes)
     query = """
@@ -2505,6 +2509,10 @@ async def delete_case_individual(
                 "Other case and integration links will be preserved. Nothing has been removed."
             ),
         }
+    if not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This contact removal needs the person's own confirmation. Show the scoped preview and ask them to approve it."
+        )
 
     query = """
     mutation DeleteEmailIndividual($appId: String!, $email: String!, $caseId: String) {
@@ -2540,19 +2548,38 @@ async def delete_case_individual(
         "Retrieve the sourced judge profiles and court/chambers rules context for an authorized case. "
         "Use this before answering questions about the assigned judge, the judge's public record, or applicable "
         "judge/court rules. This returns only public judge profile facts and rule references authorized for this case; "
-        "do not infer private judge tendencies or use another matter's documents."
+        "do not infer private judge tendencies or use another matter's documents. Cite each profileFacts item with "
+        "the url of its sourceIds and name rule documents by fileName. When status is no_judge, unavailable, or "
+        "partial, say so plainly instead of filling gaps. Pass channel (email, slack, teams, whatsapp, "
+        "live_meeting) when known so the result fits that channel."
     )
 )
-async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str) -> dict:
+async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str, channel: str = "") -> dict:
     """Read the case-authorized canonical judge context through Django."""
-    payload = await _post(
-        ctx,
-        "/api/core/judge-profiles/by-case/",
-        {"caseId": case_id, "appId": app_id},
-    )
+    body = {"caseId": case_id, "appId": app_id}
+    if channel:
+        body["channel"] = channel
+    payload = await _post(ctx, "/api/core/judge-profiles/by-case/", body)
     if not isinstance(payload, dict) or payload.get("ok") is not True:
         raise ValueError("Judge context lookup failed authorization or retrieval.")
-    return payload
+    # Agents get the bounded spec DTO; full source ledgers stay with the UI.
+    return {
+        **{
+            key: payload.get(key)
+            for key in ("caseId", "appId", "status", "asOf", "profileFacts", "opinions", "rules", "sources")
+        },
+        "judges": [
+            {
+                "judgeId": judge.get("judgeId"),
+                "name": judge.get("displayName"),
+                "role": judge.get("role"),
+                "researchStatus": judge.get("researchStatus"),
+                "positions": (judge.get("positions") or [])[:5],
+            }
+            for judge in payload.get("judges") or []
+            if isinstance(judge, dict)
+        ],
+    }
 
 
 @mcp.tool(description="Search cases and dockets by keyword, docket number, or jurisdiction.")
