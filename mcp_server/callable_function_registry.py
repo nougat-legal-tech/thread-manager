@@ -108,6 +108,34 @@ _FILEVINE_CHAT_RUN_TOOL_GUIDANCE = [
         "invocationGuidance": "List the project's deadlines; flag overdue and upcoming ones.",
     },
     {
+        "name": "list_filevine_webhook_events",
+        "operationIds": ["list-filevine-webhook-events"],
+        "requiredInputs": [],
+        "mutatesState": False,
+        "invocationGuidance": "Review recent verified Filevine changes for projects available to the user; firm-shared connections include only IT-shared projects.",
+    },
+    {
+        "name": "list_filevine_webhook_subscriptions",
+        "operationIds": ["list-filevine-webhook-subscriptions"],
+        "requiredInputs": [],
+        "mutatesState": False,
+        "invocationGuidance": "Review active webhook subscriptions and available event types for the connected Filevine account. Signing keys are never returned.",
+    },
+    {
+        "name": "create_filevine_webhook_subscription",
+        "operationIds": ["create-filevine-webhook-subscription"],
+        "requiredInputs": ["name", "events", "confirmation"],
+        "mutatesState": True,
+        "invocationGuidance": "Before creating a subscription, explain that Filevine will send the selected event types to Vienna's configured webhook endpoint. Show its exact name and event list, then require the user to type CONFIRM FILEVINE WEBHOOKS. Never infer confirmation.",
+    },
+    {
+        "name": "delete_filevine_webhook_subscription",
+        "operationIds": ["delete-filevine-webhook-subscription"],
+        "requiredInputs": ["subscriptionId", "confirmation"],
+        "mutatesState": True,
+        "invocationGuidance": "Identify the exact subscription by ID and name, explain that Filevine will stop sending its selected events, then require the user to type CONFIRM FILEVINE DELETE. Never infer confirmation.",
+    },
+    {
         "name": "get_filevine_project_section",
         "operationIds": ["get-filevine-project-section"],
         "requiredInputs": ["projectId", "section"],
@@ -1138,6 +1166,8 @@ _CHAT_RUN_EXPLICIT_CONFIRMATION_TOOLS = frozenset(
         "create_filevine_note",
         "update_filevine_project_section",
         "filevine_api_write",
+        "create_filevine_webhook_subscription",
+        "delete_filevine_webhook_subscription",
         "send_whatsapp_message",
     }
 )
@@ -1848,6 +1878,42 @@ MCP_FUNCTION_METADATA["retrieve_case_individuals"] = {
         "from the returned individuals, preserving recorded roles and representation; do not add people or roles "
         "from memory, search results, or similarly named cases. If the lookup fails or returns no people, say so "
         "and do not substitute another matter's participants. Never supply a model-selected user identity."
+    ),
+}
+
+MCP_FUNCTION_METADATA["update_case_individual"] = {
+    "surfaces": ["chat_proxy", "intent_handler", "mcp"],
+    "requiresCaseId": True,
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+    "mutatesState": True,
+    "requiresExplicitConfirmation": True,
+    "sendsExternalMessage": False,
+    "sendsUserEmail": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "invocationGuidance": (
+        "Use the exact email returned by retrieve_case_individuals for the trusted case and app. Include only "
+        "fields the user requested, then call without confirm to present a no-write preview. Apply the update only "
+        "after the user approves that exact preview; the chat proxy supplies confirm from trusted approval state. "
+        "The operation preserves links to other cases and never accepts a model-supplied user ID."
+    ),
+}
+
+MCP_FUNCTION_METADATA["delete_case_individual"] = {
+    "surfaces": ["chat_proxy", "intent_handler", "mcp"],
+    "requiresCaseId": True,
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+    "mutatesState": True,
+    "requiresExplicitConfirmation": True,
+    "sendsExternalMessage": False,
+    "sendsUserEmail": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "invocationGuidance": (
+        "Use only the exact email returned by retrieve_case_individuals for the trusted case and app. First call "
+        "without confirm to present the case-scoped removal preview. Remove the membership only after the user "
+        "approves that exact preview; the chat proxy supplies confirm from trusted approval state. Other case and "
+        "integration links are preserved, and the mutation never accepts a model-supplied user ID."
     ),
 }
 

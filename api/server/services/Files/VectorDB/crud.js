@@ -3,7 +3,11 @@ const axios = require('axios');
 const FormData = require('form-data');
 const { logger } = require('@librechat/data-schemas');
 const { FileSources } = require('librechat-data-provider');
-const { logAxiosError, generateShortLivedToken } = require('@librechat/api');
+const {
+  logAxiosError,
+  generateShortLivedToken,
+  generateRagScopedToken,
+} = require('@librechat/api');
 
 /**
  * Deletes a file from the vector database. This function takes a file object, constructs the full path, and
@@ -70,7 +74,9 @@ async function uploadVectors({ req, file, file_id, entity_id, storageMetadata, s
   }
 
   try {
-    const jwtToken = generateShortLivedToken(req.user.id);
+    const jwtToken = entity_id
+      ? generateRagScopedToken(req.user.id, entity_id)
+      : generateShortLivedToken(req.user.id);
     const formData = new FormData();
     formData.append('file_id', file_id);
     formData.append('file', fs.createReadStream(file.path));

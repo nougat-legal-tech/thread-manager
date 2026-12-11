@@ -124,6 +124,8 @@ _FUNCTION_CATEGORY_OVERRIDES = {
     "skills_list": "documents_research",
     "read_skill": "documents_research",
     "prepare_diligence_room": "company_operations",
+    # Judge profiles and court rules are scoped to the selected case.
+    "retrieve_judge_context": "case_management",
 }
 
 _FUNCTION_GROUPS: tuple[dict[str, Any], ...] = (

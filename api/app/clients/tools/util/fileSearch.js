@@ -5,6 +5,7 @@ const {
   logAxiosError,
   selectFileCitationSources,
   generateShortLivedToken,
+  generateRagScopedToken,
   executeFileSearchQuery,
 } = require('@librechat/api');
 const { Tools, EToolResources } = require('librechat-data-provider');
@@ -113,6 +114,7 @@ const createFileSearchTool = async ({
         ragApiUrl: process.env.RAG_API_URL,
         httpClient: axios,
         generateShortLivedToken,
+        generateRagScopedToken,
         logAxiosError,
         selectFileCitationSources,
         logger,

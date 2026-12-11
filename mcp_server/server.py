@@ -1002,6 +1002,8 @@ async def list_clio_matters(ctx: Context, search: str | None = None) -> dict[str
 # person's explicit 'CONFIRM FILEVINE UPDATE'; Django re-checks it.
 # ---------------------------------------------------------------------------
 _FILEVINE_CONFIRMATION = "CONFIRM FILEVINE UPDATE"
+_FILEVINE_WEBHOOK_CONFIRMATION = "CONFIRM FILEVINE WEBHOOKS"
+_FILEVINE_DELETE_CONFIRMATION = "CONFIRM FILEVINE DELETE"
 
 
 def _filevine_confirmation_refusal(confirmation: str | None) -> dict[str, str] | None:
@@ -1011,6 +1013,26 @@ def _filevine_confirmation_refusal(confirmation: str | None) -> dict[str, str] |
         "error": "confirmation_required",
         "message": "Show the user exactly what will change in Filevine and ask them to reply "
         f"'{_FILEVINE_CONFIRMATION}' before retrying.",
+    }
+
+
+def _filevine_webhook_confirmation_refusal(confirmation: str | None) -> dict[str, str] | None:
+    if confirmation == _FILEVINE_WEBHOOK_CONFIRMATION:
+        return None
+    return {
+        "error": "confirmation_required",
+        "message": "Explain the selected events and require the user to type "
+        f"'{_FILEVINE_WEBHOOK_CONFIRMATION}' before creating the subscription.",
+    }
+
+
+def _filevine_delete_confirmation_refusal(confirmation: str | None) -> dict[str, str] | None:
+    if confirmation == _FILEVINE_DELETE_CONFIRMATION:
+        return None
+    return {
+        "error": "confirmation_required",
+        "message": "Identify the exact subscription and require the user to type "
+        f"'{_FILEVINE_DELETE_CONFIRMATION}' before deleting it.",
     }
 
 
@@ -1102,6 +1124,55 @@ async def search_filevine_contacts(ctx: Context, query: str, limit: int | None =
 )
 async def filevine_api_get(ctx: Context, path: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
     return await _get(ctx, "/api/core/integrations/filevine/api/", {**(params or {}), "path": path})
+
+
+@mcp.tool(
+    description="Review Filevine webhook subscriptions and the event types available to the connected account. Signing keys are never returned."
+)
+async def list_filevine_webhook_subscriptions(ctx: Context) -> dict[str, Any]:
+    return await _get(ctx, "/api/core/integrations/filevine/subscriptions/")
+
+
+@mcp.tool(description="Review recent verified Filevine webhook changes visible to the connected user.")
+async def list_filevine_webhook_events(ctx: Context, limit: int = 25) -> dict[str, Any]:
+    return await _get(ctx, "/api/core/integrations/filevine/events/", {"limit": limit})
+
+
+@mcp.tool(
+    description=(
+        "Subscribe the user's individual Filevine account to selected event types. Explain the event list and "
+        "configured Vienna callback destination, then require the user's exact 'CONFIRM FILEVINE WEBHOOKS'. "
+        "The server refuses firm-shared connections and refuses creation unless a canonical HTTPS callback is configured."
+    )
+)
+async def create_filevine_webhook_subscription(
+    ctx: Context, name: str, events: list[str], confirmation: str | None = None
+) -> dict[str, Any]:
+    if refusal := _filevine_webhook_confirmation_refusal(confirmation):
+        return refusal
+    return await _post(
+        ctx,
+        "/api/core/integrations/filevine/subscriptions/",
+        {"name": name, "events": events, "confirmation": confirmation},
+    )
+
+
+@mcp.tool(
+    description=(
+        "Delete one Filevine webhook subscription. Identify its exact subscription ID and event list, "
+        "then require the user's exact 'CONFIRM FILEVINE DELETE'."
+    )
+)
+async def delete_filevine_webhook_subscription(
+    ctx: Context, subscription_id: str, confirmation: str | None = None
+) -> dict[str, Any]:
+    if refusal := _filevine_delete_confirmation_refusal(confirmation):
+        return refusal
+    return await _delete(
+        ctx,
+        f"/api/core/integrations/filevine/subscriptions/{_fv(subscription_id)}/",
+        {"confirmation": confirmation},
+    )
 
 
 @mcp.tool(
@@ -2296,6 +2367,192 @@ async def retrieve_case_individuals(ctx: Context, case_id: str, app_id: str) -> 
     data = payload.get("data") if isinstance(payload, dict) else None
     roster = data.get("authenticatedCaseIndividualsByCaseId") if isinstance(data, dict) else None
     return {"caseId": case_id, "appId": app_id, "individuals": roster or []}
+
+
+def _case_individual_changes(
+    *,
+    display_name: str | None,
+    counsel_for: list[str] | str | None,
+    phone: str | None,
+    group_for_case: str | None,
+    case_importance_ranking: int | None,
+) -> dict[str, Any]:
+    changes: dict[str, Any] = {}
+    if display_name is not None:
+        changes["displayName"] = str(display_name).strip()
+    if counsel_for is not None:
+        values = [counsel_for] if isinstance(counsel_for, str) else counsel_for
+        changes["counselFor"] = [str(value).strip() for value in values if str(value).strip()]
+    if phone is not None:
+        changes["phone"] = str(phone).strip()
+    if group_for_case is not None:
+        changes["groupForCase"] = str(group_for_case).strip()
+    if case_importance_ranking is not None:
+        if not 1 <= case_importance_ranking <= 5:
+            raise ValueError("case_importance_ranking must be an integer from 1 to 5")
+        changes["caseImportanceRanking"] = case_importance_ranking
+    if not changes:
+        raise ValueError("At least one contact field to change is required")
+    return changes
+
+
+@mcp.tool(
+    description=(
+        "Update a person's case-scoped contact details. Identify the person by the exact email from the authorized "
+        "case roster, and include only fields the user asked to change. This never changes the contact's links to "
+        "other cases. First call without confirm to return a no-write preview. Apply the change only after the user "
+        "explicitly approves that preview; the chat proxy binds confirm to its trusted approval state."
+    )
+)
+async def update_case_individual(
+    ctx: Context,
+    case_id: str,
+    app_id: str,
+    email: str,
+    display_name: str | None = None,
+    counsel_for: list[str] | str | None = None,
+    phone: str | None = None,
+    group_for_case: str | None = None,
+    case_importance_ranking: int | None = None,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    normalized_email = str(email or "").strip().lower()
+    if not str(case_id or "").strip() or not str(app_id or "").strip() or not normalized_email:
+        raise ValueError("case_id, app_id, and the person's exact email are required")
+
+    individual_input: dict[str, Any] = {
+        "appId": app_id,
+        "caseId": case_id,
+        "email": normalized_email,
+    }
+    changes = _case_individual_changes(
+        display_name=display_name,
+        counsel_for=counsel_for,
+        phone=phone,
+        group_for_case=group_for_case,
+        case_importance_ranking=case_importance_ranking,
+    )
+
+    if not confirm:
+        return {
+            "status": "confirmation_required",
+            "operation": "update_case_individual",
+            "caseId": case_id,
+            "appId": app_id,
+            "email": normalized_email,
+            "changes": changes,
+            "message": "Review these exact contact changes and ask the user to approve. Nothing has been saved.",
+        }
+
+    individual_input.update(changes)
+    query = """
+    mutation UpsertEmailIndividual($caseId: String!, $input: EmailIndividualUpsertInput!) {
+      upsertEmailIndividual(input: $input) {
+        emailIndividual {
+          email emailAddress displayName counselFor phone caseIds
+          caseImportanceRanking: caseImportanceForCase(caseId: $caseId)
+          groupForCase(caseId: $caseId)
+        }
+      }
+    }
+    """
+    payload = await _post(
+        ctx,
+        "/api/core/graphql/",
+        {
+            "operationName": "UpsertEmailIndividual",
+            "query": query,
+            "variables": {"caseId": case_id, "input": individual_input},
+        },
+    )
+    if not isinstance(payload, dict) or payload.get("errors"):
+        raise ValueError("Contact update failed authorization or validation.")
+    data = payload.get("data")
+    result = data.get("upsertEmailIndividual") if isinstance(data, dict) else None
+    updated = result.get("emailIndividual") if isinstance(result, dict) else None
+    if not isinstance(updated, dict) or not updated:
+        raise ValueError("Contact update did not return an updated record.")
+    return {"status": "updated", "caseId": case_id, "appId": app_id, "individual": updated}
+
+
+@mcp.tool(
+    description=(
+        "Remove one person from one authorized case's contact list using the exact email from that case roster. "
+        "This removes only that case membership; it does not delete the shared contact if it has other case or "
+        "integration links. First call without confirm to return a no-write preview. Apply removal only after the "
+        "user explicitly approves that preview; the chat proxy binds confirm to its trusted approval state."
+    )
+)
+async def delete_case_individual(
+    ctx: Context,
+    case_id: str,
+    app_id: str,
+    email: str,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    normalized_email = str(email or "").strip().lower()
+    if not str(case_id or "").strip() or not str(app_id or "").strip() or not normalized_email:
+        raise ValueError("case_id, app_id, and the person's exact email are required")
+    if not confirm:
+        return {
+            "status": "confirmation_required",
+            "operation": "delete_case_individual",
+            "caseId": case_id,
+            "appId": app_id,
+            "email": normalized_email,
+            "message": (
+                "Review removal of this person's membership from this case and ask the user to approve. "
+                "Other case and integration links will be preserved. Nothing has been removed."
+            ),
+        }
+
+    query = """
+    mutation DeleteEmailIndividual($appId: String!, $email: String!, $caseId: String) {
+      deleteEmailIndividual(appId: $appId, email: $email, caseId: $caseId) { success }
+    }
+    """
+    payload = await _post(
+        ctx,
+        "/api/core/graphql/",
+        {
+            "operationName": "DeleteEmailIndividual",
+            "query": query,
+            "variables": {"appId": app_id, "email": normalized_email, "caseId": case_id},
+        },
+    )
+    if not isinstance(payload, dict) or payload.get("errors"):
+        raise ValueError("Contact removal failed authorization or validation.")
+    data = payload.get("data")
+    result = data.get("deleteEmailIndividual") if isinstance(data, dict) else None
+    if not isinstance(result, dict) or result.get("success") is not True:
+        raise ValueError("Contact removal did not complete.")
+    return {
+        "status": "removed",
+        "caseId": case_id,
+        "appId": app_id,
+        "email": normalized_email,
+        "caseMembershipRemoved": True,
+    }
+
+
+@mcp.tool(
+    description=(
+        "Retrieve the sourced judge profiles and court/chambers rules context for an authorized case. "
+        "Use this before answering questions about the assigned judge, the judge's public record, or applicable "
+        "judge/court rules. This returns only public judge profile facts and rule references authorized for this case; "
+        "do not infer private judge tendencies or use another matter's documents."
+    )
+)
+async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str) -> dict:
+    """Read the case-authorized canonical judge context through Django."""
+    payload = await _post(
+        ctx,
+        "/api/core/judge-profiles/by-case/",
+        {"caseId": case_id, "appId": app_id},
+    )
+    if not isinstance(payload, dict) or payload.get("ok") is not True:
+        raise ValueError("Judge context lookup failed authorization or retrieval.")
+    return payload
 
 
 @mcp.tool(description="Search cases and dockets by keyword, docket number, or jurisdiction.")
@@ -6567,7 +6824,9 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
         "thing. Never use it for booking meetings or availability. "
         "cadence: {frequency: hourly|daily|weekdays|weekly|monthly|once|interval|cron, hour 0-23, minute 0-59, "
         "daysOfWeek [0=Monday..6=Sunday] for weekly, dayOfMonth 1-31 for monthly with optional shortMonthPolicy "
-        "last_day or skip, runAt ISO date-time with an offset or localRunAt YYYY-MM-DDTHH:MM for once}. "
+        "last_day or skip. For a monthly weekday, use weekOfMonth 1-5 and weekday 0=Monday..6=Sunday "
+        "instead of dayOfMonth and shortMonthPolicy. Use runAt ISO date-time with an offset or "
+        "localRunAt YYYY-MM-DDTHH:MM for once}. "
         "Set time_zone when the user names a zone. Otherwise omit it to use the saved account zone. "
         "If the server needs a zone or rejects a skipped clock time, ask the user before retrying. "
         "For recurring jobs, optional startsAt and endsAt are ISO timestamps with offsets. "

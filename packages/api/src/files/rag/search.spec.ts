@@ -12,6 +12,7 @@ describe('executeFileSearchQuery', () => {
         post: jest.fn().mockRejectedValue(new Error('provider credit_balance_exhausted')),
       },
       generateShortLivedToken: jest.fn().mockReturnValue('short-lived-token'),
+      generateRagScopedToken: jest.fn().mockReturnValue('scoped-token'),
       logAxiosError: jest.fn(),
       selectFileCitationSources: jest.fn().mockReturnValue([]),
       logger: { debug: jest.fn() },
@@ -49,6 +50,7 @@ describe('executeFileSearchQuery', () => {
           .mockRejectedValueOnce(new Error('provider credit_balance_exhausted')),
       },
       generateShortLivedToken: jest.fn().mockReturnValue('short-lived-token'),
+      generateRagScopedToken: jest.fn().mockReturnValue('scoped-token'),
       logAxiosError: jest.fn(),
       selectFileCitationSources: jest.fn().mockReturnValue([]),
       logger: { debug: jest.fn() },
@@ -59,5 +61,28 @@ describe('executeFileSearchQuery', () => {
     expect(result[0]).toContain('results are incomplete');
     expect(result[0]).not.toContain('credit_balance_exhausted');
     expect(result[0]).not.toContain('compare these agreements');
+  });
+
+  it('binds agent namespace queries to a signed RAG entity token', async () => {
+    const post = jest.fn().mockResolvedValue({ data: [] });
+    const generateRagScopedToken = jest.fn().mockReturnValue('agent-scoped-token');
+    await executeFileSearchQuery({
+      query: 'matter',
+      userId: 'user-1',
+      files: [{ file_id: 'file-1', fromAgent: true }],
+      entity_id: 'agent-1',
+      fileCitations: false,
+      ragApiUrl: 'https://rag.example.test',
+      httpClient: { post },
+      generateShortLivedToken: jest.fn().mockReturnValue('ordinary-token'),
+      generateRagScopedToken,
+      logAxiosError: jest.fn(),
+      selectFileCitationSources: jest.fn().mockReturnValue([]),
+      logger: { debug: jest.fn() },
+    });
+
+    expect(generateRagScopedToken).toHaveBeenCalledWith('user-1', 'agent-1');
+    expect(post.mock.calls[0][1]).toMatchObject({ entity_id: 'agent-1' });
+    expect(post.mock.calls[0][2].headers.Authorization).toBe('Bearer agent-scoped-token');
   });
 });

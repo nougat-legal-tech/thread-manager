@@ -37,6 +37,7 @@ interface SearchOptions {
   ragApiUrl?: string;
   httpClient: Pick<typeof axios, 'post'>;
   generateShortLivedToken: (userId: string) => string;
+  generateRagScopedToken: (userId: string, entityId: string) => string;
   logAxiosError: typeof logAxiosError;
   selectFileCitationSources: typeof selectFileCitationSources;
   logger: Pick<typeof logger, 'debug'>;
@@ -53,6 +54,7 @@ export async function executeFileSearchQuery({
   ragApiUrl,
   httpClient,
   generateShortLivedToken,
+  generateRagScopedToken,
   logAxiosError,
   selectFileCitationSources,
   logger,
@@ -63,7 +65,11 @@ export async function executeFileSearchQuery({
   if (typeof query !== 'string' || query.trim().length === 0) {
     return ['A non-empty query is required to search the files.', undefined];
   }
-  const jwtToken = generateShortLivedToken(userId);
+  const scopedEntityId =
+    entity_id && files.some((file) => file.fromAgent === true) ? entity_id : undefined;
+  const jwtToken = scopedEntityId
+    ? generateRagScopedToken(userId, scopedEntityId)
+    : generateShortLivedToken(userId);
   if (!jwtToken) {
     return ['There was an error authenticating the file search request.', undefined];
   }

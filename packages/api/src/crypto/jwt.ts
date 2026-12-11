@@ -24,6 +24,22 @@ export const generateShortLivedToken = (
   });
 };
 
+/** Mint a short-lived RAG token scoped to an entity after the caller authorizes access. */
+export const generateRagScopedToken = (
+  userId: string,
+  entityId: string,
+  expireIn: NonNullable<SignOptions['expiresIn']> = '5m',
+): string => {
+  if (!userId || !entityId) {
+    throw new Error('A user and authorized RAG entity are required');
+  }
+  return jwt.sign(
+    { id: userId, rag_scope: 'entity', rag_entity_id: entityId },
+    process.env.JWT_SECRET!,
+    { expiresIn: expireIn, algorithm: 'HS256' },
+  );
+};
+
 /** Mint the server-only identity used by durable agent trigger admission. */
 export const generateAgentTriggerToken = (userId: string, expireIn: string = '60s'): string => {
   return jwt.sign({ id: userId, scope: AGENT_TRIGGER_SCOPE }, process.env.JWT_SECRET!, {

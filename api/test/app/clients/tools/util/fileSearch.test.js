@@ -7,6 +7,7 @@ jest.mock('@librechat/api', () => {
     jest.requireActual('@librechat/api');
   return {
     generateShortLivedToken: jest.fn(),
+    generateRagScopedToken: jest.fn(),
     logAxiosError: jest.fn(),
     selectFileCitationSources,
     executeFileSearchQuery,
@@ -30,7 +31,7 @@ jest.mock('~/server/services/Files/permissions', () => ({
 }));
 
 const { createFileSearchTool, primeFiles } = require('~/app/clients/tools/util/fileSearch');
-const { generateShortLivedToken } = require('@librechat/api');
+const { generateShortLivedToken, generateRagScopedToken } = require('@librechat/api');
 
 describe('fileSearch.js - agent file authorization', () => {
   it('uses the permission resource type established by the calling route', async () => {
@@ -360,6 +361,7 @@ describe('entity_id scoping by file origin', () => {
     jest.clearAllMocks();
     process.env.RAG_API_URL = 'http://localhost:8000';
     generateShortLivedToken.mockReturnValue('mock-jwt-token');
+    generateRagScopedToken.mockReturnValue('mock-rag-scoped-token');
     axios.post.mockResolvedValue({ data: [] });
   });
 
@@ -391,6 +393,7 @@ describe('entity_id scoping by file origin', () => {
     const bodies = bodiesSent();
     expect(bodies.find((b) => b.file_id === 'kb-1').entity_id).toBe('agent_123');
     expect(bodies.find((b) => b.file_id === 'user-1').entity_id).toBeUndefined();
+    expect(generateRagScopedToken).toHaveBeenCalledWith('user1', 'agent_123');
   });
 
   it('omits entity_id when fromAgent is not set (safe default)', async () => {
