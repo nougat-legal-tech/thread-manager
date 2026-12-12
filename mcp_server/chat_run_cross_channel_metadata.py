@@ -731,7 +731,7 @@ CHAT_RUN_CROSS_CHANNEL_MCP_METADATA = {
     },
     "finish_drafts": {
         "appIds": ["1", "2", "3", "4", "5"],
-        "description": "Finish an uploaded draft through the async drafting workflow.",
+        "description": "Finish or revise an uploaded draft through the async drafting workflow.",
         "destructive": False,
         "mappingQuality": "exact",
         "mutatesState": False,

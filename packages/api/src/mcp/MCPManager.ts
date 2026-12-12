@@ -97,6 +97,20 @@ function getDiscoveryAuthenticationKind(
  * Centralized manager for MCP server connections and tool execution.
  * Extends UserConnectionManager to handle both app-level and user-specific connections.
  */
+
+/**
+ * Ids that join a tool call to chat_proxy's log line for the same turn
+ * (chat_proxy logs LibreChat's conversation id as ``conversation_id``). Ids
+ * only: tool arguments and results are never logged.
+ */
+function traceSuffix(requestBody?: RequestBody): string {
+  const ids = [
+    requestBody?.conversationId ? `conversationId=${requestBody.conversationId}` : '',
+    requestBody?.messageId ? `messageId=${requestBody.messageId}` : '',
+  ].filter(Boolean);
+  return ids.length ? ` [trace ${ids.join(' ')}]` : '';
+}
+
 export class MCPManager extends UserConnectionManager {
   private static instance: MCPManager | null;
   private readonly catalogRecoveryTracker: MCPServerCatalogRecoveryTracker;
@@ -1150,6 +1164,8 @@ Please follow these instructions when using tools from the respective MCP server
   }): Promise<t.FormattedToolResponse> {
     const userId = user?.id;
     const logPrefix = userId ? `[MCP][User: ${userId}][${serverName}]` : `[MCP][${serverName}]`;
+    const trace = traceSuffix(requestBody);
+    const startedAt = Date.now();
     this.bindRequestScopedConnectionStore(requestScopedConnections);
     let recoveryTakeoverConsumed = false;
     const directBearerRecoveryState: t.DirectBearerRecoveryState = { attempted: false };
@@ -1643,6 +1659,9 @@ Please follow these instructions when using tools from the respective MCP server
         }
         this.checkIdleConnections();
         assertToolResultSucceeded(result as t.MCPToolCallResponse, serverName, toolName);
+        logger.info(
+          `${logPrefix}[${toolName}] Tool call succeeded in ${Date.now() - startedAt}ms${trace}`,
+        );
         return formatToolContent(result as t.MCPToolCallResponse, provider);
       } catch (error) {
         if (error instanceof OAuthRecoveryTakeoverRequired) {
@@ -1658,7 +1677,10 @@ Please follow these instructions when using tools from the respective MCP server
           throw error;
         }
         // Log with context and re-throw or handle as needed
-        logger.error(`${logPrefix}[${toolName}] Tool call failed`, error);
+        logger.error(
+          `${logPrefix}[${toolName}] Tool call failed after ${Date.now() - startedAt}ms${trace}`,
+          error,
+        );
         // Rethrowing allows the caller (createMCPTool) to handle the final user message
         throw error;
       } finally {

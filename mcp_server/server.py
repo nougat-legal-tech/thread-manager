@@ -24,6 +24,7 @@ import logging
 import os
 import re
 import secrets
+import time
 from collections.abc import Awaitable
 from collections.abc import Callable
 from contextvars import ContextVar
@@ -746,7 +747,7 @@ async def _send_once(method: str, path: str, send: Any) -> httpx.Response:
     return response
 
 
-async def _checked(  # noqa: C901 - retries and readback recovery are explicit
+async def _checked_untraced(  # noqa: C901 - retries and readback recovery are explicit
     method: str, path: str, send: Any, readback: Readback | None = None
 ) -> httpx.Response:
     """Run one Django call (``send`` starts a fresh attempt each time it is called).
@@ -837,8 +838,62 @@ def _meeting_retention_context(ctx: Context) -> tuple[str, str] | None:
     return grant, session_id.strip()
 
 
+# One log line per Django call, so a chat turn can be followed across hops:
+# chat_proxy logs LibreChat's conversation id, LibreChat sends it here as
+# X-Trace-Conversation-Id and logs it with each tool call. Only the method, the
+# path with its ids masked, the status and the duration are logged: never
+# arguments, bodies or results.
+_TRACE_CONVERSATION: ContextVar[str | None] = ContextVar("mcp_trace_conversation", default=None)
+_trace_logger = logging.getLogger("juristai.mcp.trace")
+_TRACE_SEGMENT = re.compile(r"^[a-z][a-z_-]{0,40}$")
+
+
+def _trace_conversation(ctx: Context) -> str | None:
+    request = getattr(getattr(ctx, "request_context", None), "request", None)
+    headers = getattr(request, "headers", None)
+    if headers is None:
+        return None
+    value = str(headers.get("x-trace-conversation-id") or headers.get("x-vienna-conversation-id") or "").strip()
+    return value[:200] if value and value.isprintable() else None
+
+
+def _trace_path(path: str) -> str:
+    bare = path.split("?", 1)[0]
+    return "/".join(part if not part or _TRACE_SEGMENT.match(part) else "{id}" for part in bare.split("/"))
+
+
+async def _checked(method: str, path: str, send: Any, readback: Readback | None = None) -> httpx.Response:
+    started = time.monotonic()
+    outcome: str = "error"
+    try:
+        response = await _checked_untraced(method, path, send, readback)
+    except httpx.HTTPStatusError as exc:
+        outcome = str(exc.response.status_code)
+        raise
+    except Exception as exc:
+        outcome = type(exc).__name__
+        raise
+    else:
+        outcome = str(getattr(response, "status_code", "ok"))
+        return response
+    finally:
+        _trace_logger.info(
+            "mcp.django_call %s",
+            json.dumps(
+                {
+                    "method": method,
+                    "path": _trace_path(path),
+                    "outcome": outcome,
+                    "ms": round((time.monotonic() - started) * 1000),
+                    "conversationId": _TRACE_CONVERSATION.get(),
+                }
+            ),
+        )
+
+
 async def _authorize_meeting_tool(ctx: Context) -> None:
     """Ask Django to validate the signed meeting turn before any MCP tool reaches an API."""
+    _TRACE_CONVERSATION.set(_trace_conversation(ctx))
     meeting_context = _meeting_retention_context(ctx)
     if meeting_context is None:
         return
@@ -2571,8 +2626,8 @@ async def delete_case_individual(
         "judge/court rules. This returns only public judge profile facts and rule references authorized for this case; "
         "do not infer private judge tendencies or use another matter's documents. Cite each profileFacts item with "
         "the url of its sourceIds and name rule documents by fileName. When status is no_judge, unavailable, or "
-        "partial, say so plainly instead of filling gaps. Pass channel (email, slack, teams, whatsapp, "
-        "live_meeting) when known so the result fits that channel."
+        "partial, say so plainly instead of filling gaps. Pass channel (app, assistant, email, slack, teams, "
+        "whatsapp, live_zoom, live_teams) when known so the result fits that channel."
     )
 )
 async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str, channel: str = "") -> dict:

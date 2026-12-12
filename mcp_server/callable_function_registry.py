@@ -2038,6 +2038,30 @@ MCP_FUNCTION_METADATA["update_user_hourly_rate"] = {
 }
 
 MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
+    "get_case_calendar": (
+        {
+            "name": "retrieve_case_calendar",
+            "operationId": "get-case-calendar",
+            "surfaces": ["chat_proxy", "intent_handler"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2", "3", "4", "5"],
+            "requiresCaseId": True,
+            "mutatesState": False,
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "argumentBindings": {
+                "caseId": "case_id",
+                "appId": "app_id",
+                "dateFrom": "date_from",
+                "dateTo": "date_to",
+                "resultLimit": "result_limit",
+            },
+            "invocationGuidance": (
+                "Use the authenticated caseId and appId. Pass dateFrom/dateTo only for an explicitly requested "
+                "date window and resultLimit to bound results. These are stored docket entries and deadlines, "
+                "not proof a deadline remains active; inspect later docket entries before making that claim."
+            ),
+        },
+    ),
     "read_people_dossiers": (
         {
             "name": "read_case_individual_dossier",

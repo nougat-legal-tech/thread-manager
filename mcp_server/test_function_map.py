@@ -225,6 +225,36 @@ def test_function_map_indexes_every_registered_mcp_tool_once_with_its_schema():
         assert canonical_records[0]["inputSchema"] == tool.parameters
 
 
+def test_case_calendar_caller_alias_is_navigable_to_registered_mcp_schema():
+    registered = {
+        tool.name: tool
+        for tool in server.mcp._tool_manager.list_tools()
+        if tool.name != "browse_function_map"
+    }
+    assert "get_case_calendar" in registered
+
+    index = _run_immediate(server.browse_function_map(object()))
+    calendar = None
+    for category in index["categories"]:
+        selected = _run_immediate(server.browse_function_map(object(), category["id"]))
+        calendar = next((item for item in selected["functions"] if item["name"] == "get_case_calendar"), None)
+        if calendar is not None:
+            break
+
+    assert calendar is not None
+    alias = next(item for item in calendar["callerAliases"] if item["name"] == "retrieve_case_calendar")
+    assert alias["verification"] == "verified_contract_mapping"
+    assert calendar["dispatchTargetsByAlias"]["retrieve_case_calendar"]["operation"] == "get_case_calendar"
+    assert calendar["inputSchema"] == registered["get_case_calendar"].parameters
+    assert alias["argumentBindings"] == {
+        "caseId": "case_id",
+        "appId": "app_id",
+        "dateFrom": "date_from",
+        "dateTo": "date_to",
+        "resultLimit": "result_limit",
+    }
+
+
 def test_recent_company_ops_calls_remain_navigable_without_practice_mcp_handlers():
     index = _run_immediate(server.browse_function_map(object()))
     category_records = {}

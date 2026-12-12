@@ -97,6 +97,8 @@ mcpServers:
     # once LibreChat issues its own session token, Django refuses it (401).
     requestHeaders:
       Authorization: "Bearer {{LIBRECHAT_JURISTAI_CHAT_TOKEN}}"
+      # Joins this tool call to chat_proxy's log line for the same turn.
+      X-Trace-Conversation-Id: "{{LIBRECHAT_BODY_CONVERSATIONID}}"
     # The MCP shared secret authenticates LibreChat to the sidecar; the
     # request bearer authenticates the user to Django. This is not MCP OAuth.
     requiresOAuth: false

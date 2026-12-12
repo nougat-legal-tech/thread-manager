@@ -9,11 +9,13 @@ import mcp_server.server as server
 from mcp_server.callable_function_registry import MCP_FUNCTION_METADATA
 
 
-def test_librechat_config_forwards_the_authenticated_request_bearer():
+def test_librechat_config_sends_a_chat_token_and_the_trace_id():
     config = (Path(__file__).resolve().parents[1] / "librechat.yaml").read_text(encoding="utf-8")
     server_config = re.search(r"(?ms)^  juristai-django:\r?\n(.*?)(?=^  [^ ]|\Z)", config)
     assert server_config is not None
-    assert 'Authorization: "{{LIBRECHAT_REQUEST_AUTHORIZATION}}"' in server_config.group(1)
+    # A chat token minted per call: Django refuses LibreChat's own session token.
+    assert 'Authorization: "Bearer {{LIBRECHAT_JURISTAI_CHAT_TOKEN}}"' in server_config.group(1)
+    assert 'X-Trace-Conversation-Id: "{{LIBRECHAT_BODY_CONVERSATIONID}}"' in server_config.group(1)
     assert 'x-mcp-secret: "${MCP_SERVER_SECRET}"' in server_config.group(1)
 
 
@@ -356,3 +358,23 @@ def test_send_whatsapp_message_dispatches_only_after_confirmation(monkeypatch):
             },
         ),
     ]
+
+
+def test_each_django_call_is_logged_with_its_trace_id_and_no_data(monkeypatch, caplog):
+    ctx = SimpleNamespace(
+        request_context=SimpleNamespace(
+            request=SimpleNamespace(headers={"x-trace-conversation-id": "userId:u-1|threadId:conv_1"})
+        )
+    )
+    monkeypatch.setattr(server, "_client", lambda token: _Client([]))
+    caplog.set_level("INFO", logger="juristai.mcp.trace")
+
+    _run_mock_async(server._post(ctx, "/api/core/action-items/item-42/complete/", {"secret": "client data"}))  # noqa: SLF001
+
+    lines = [record.getMessage() for record in caplog.records if record.name == "juristai.mcp.trace"]
+    assert len(lines) == 1
+    assert '"conversationId": "userId:u-1|threadId:conv_1"' in lines[0]
+    assert '"path": "/api/core/action-items/{id}/complete/"' in lines[0]
+    assert "client data" not in lines[0]
+    assert "item-42" not in lines[0]
+
