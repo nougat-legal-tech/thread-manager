@@ -524,7 +524,12 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "name": "retrieve_case_calendar",
         "operationIds": ["get-case-calendar"],
         "requiredInputs": ["caseId"],
-        "invocationGuidance": "Always pass caseId when fetching the case calendar.",
+        "invocationGuidance": (
+            "Always pass the authorized caseId and appId. For an explicitly requested date window, pass "
+            "dateFrom/dateTo; use resultLimit to bound the returned records. This tool returns stored docket "
+            "entries and deadlines, not proof that a deadline remains active. Inspect later docket entries "
+            "before describing a deadline as active or enforceable."
+        ),
     },
     {
         "name": "people_insight",
@@ -2605,7 +2610,11 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 "Use only for recorded deadlines and important dates in the authorized litigation case. "
                 "Set openOnly according to the user's full request: true for outstanding deadlines only, "
                 "false for the full history, and do not infer from keyword matching. Exclude booking projections "
-                "and preserve the legacy result limit unless the user asks for a different amount."
+                "and preserve the legacy result limit unless the user asks for a different amount. Treat returned "
+                "rows as stored records, not proof that a deadline remains active. When answering whether dates "
+                "are currently upcoming or enforceable, inspect current case status and later docket entries via "
+                "retrieve_case_timeline or retrieve_latest_docket_entry; explain when a later order ends or vacates "
+                "deadlines, and do not call a deadline active without current supporting evidence."
             ),
             "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
             "defaultArguments": {"exclude_booking_projections": True, "result_limit": 25},

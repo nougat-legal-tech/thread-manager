@@ -1651,9 +1651,30 @@ async def list_case_important_dates(
     return await _get(ctx, "/api/case-important-dates/", params)
 
 
-@mcp.tool(description="List calendar-style upcoming events and deadlines for a case.")
-async def get_case_calendar(ctx: Context, case_id: str, app_id: str | None = None) -> dict:
-    return await _get(ctx, "/api/case-calendar/", {"caseId": case_id, "appId": app_id})
+@mcp.tool(
+    description=(
+        "Read recorded docket entries and deadlines for an authorized case. "
+        "Use date_from/date_to only for an explicitly requested date window and result_limit to bound the result. "
+        "These are stored records; inspect later docket entries before saying a deadline remains active."
+    )
+)
+async def get_case_calendar(
+    ctx: Context,
+    case_id: str,
+    app_id: str | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    result_limit: int | None = None,
+) -> dict:
+    params = {"caseId": case_id}
+    for key, value in (
+        ("appId", app_id),
+        ("dateFrom", date_from),
+        ("dateTo", date_to),
+        ("resultLimit", result_limit),
+    ):
+        _set_payload_value(params, key, value)
+    return await _get(ctx, "/api/case-calendar/", params)
 
 
 @mcp.tool(
