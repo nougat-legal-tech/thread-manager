@@ -610,6 +610,23 @@ CHAT_RUN_CROSS_CHANNEL_MCP_METADATA = {
         "sendsUserEmail": False,
         "startsAsyncWorkflow": False,
     },
+    "delete_motion_template": {
+        "appIds": ["1", "2", "5"],
+        "description": "Soft-delete the latest motion template pointer after an explicit confirmation.",
+        "destructive": True,
+        "invocationGuidance": "Use dry run behavior first. Only set confirmDelete=true when the user "
+        "explicitly confirms deletion.",
+        "mappingQuality": "exact",
+        "mutatesState": True,
+        "operationIds": ["delete-motion-template", "templates-delete"],
+        "requiredInputs": ["side", "stage", "motionSlug"],
+        "requiresCaseId": False,
+        "requiresExplicitConfirmation": True,
+        "returnsInlineResult": True,
+        "sendsExternalMessage": False,
+        "sendsUserEmail": False,
+        "startsAsyncWorkflow": False,
+    },
     "delete_scheduling_reservation": {
         "appIds": ["1", "2", "3", "4", "5"],
         "description": "Release a scheduling slot reservation.",

@@ -58,19 +58,27 @@ export default function ModelError({ json, message }: ErrorRendererProps) {
 
   /**
    * Provider-neutral headline, matching the sentence the server persists as the failure's own
-   * text. The provider's own message rides along in `message` when the deployment lets provider
-   * text through: a gateway or proxy rejection explains itself there, and nothing generic can.
+   * text, unless the error part itself was stamped with the provider that failed: only that stamp
+   * names who failed, since a row's endpoint can be a router rather than the provider. The
+   * provider's own message rides along in `message` when the deployment lets provider text
+   * through: a gateway or proxy rejection explains itself there, and nothing generic can.
    */
   const status = readNumber(json, 'status');
-  const headline =
-    errorKey === ErrorTypes.UPSTREAM_MODEL_ERROR && status === 429
-      ? localize('com_error_model_rate_limit')
-      : status != null
-        ? localize('com_error_upstream_model_status', { 0: status })
-        : localize('com_error_upstream_model');
+  const getHeadline = () => {
+    if (errorKey === ErrorTypes.UPSTREAM_MODEL_ERROR && status === 429) {
+      return localize('com_error_model_rate_limit');
+    }
+    if (status != null) {
+      return localize('com_error_upstream_model_status', { 0: status });
+    }
+    if (message?.partEndpoint != null) {
+      return localize('com_error_provider_failed', { 0: getProviderName(message.partEndpoint) });
+    }
+    return localize('com_error_upstream_model');
+  };
   return (
     <ErrorWithDetail
-      headline={headline}
+      headline={getHeadline()}
       detail={readString(json, 'message')}
       label={localize('com_error_details_provider')}
     />
