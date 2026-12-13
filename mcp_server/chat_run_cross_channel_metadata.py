@@ -941,7 +941,7 @@ CHAT_RUN_CROSS_CHANNEL_MCP_METADATA = {
     },
     "import_cap_table_file": {
         "appIds": ["3", "4"],
-        "description": "Import the exact user-supplied SeriesAI cap-table spreadsheet "
+        "description": "Import the exact user-supplied Startup Law cap-table spreadsheet "
         "only after explicit confirmation.",
         "destructive": False,
         "invocationGuidance": "Identify the exact user-supplied spreadsheet and "

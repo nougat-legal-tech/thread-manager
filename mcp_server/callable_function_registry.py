@@ -264,7 +264,7 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "surfaces": ["mcp"],
         "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
-            "Read the company profile for the authenticated SeriesAI caseId and appId scope. "
+            "Read the company profile for the authenticated Startup Law caseId and appId scope. "
             "Returns the company details and the existing email/Slack summary fields."
         ),
     },
@@ -277,7 +277,7 @@ _CHAT_RUN_TOOL_GUIDANCE = [
         "surfaces": ["mcp"],
         "metadataStatus": "shared_authenticated_mcp",
         "invocationGuidance": (
-            "Read the cap table for the authenticated SeriesAI caseId and appId scope. "
+            "Read the cap table for the authenticated Startup Law caseId and appId scope. "
             "Returns company ownership entries and summary fields."
         ),
     },
@@ -1706,7 +1706,7 @@ MCP_FUNCTION_METADATA["get_company_lifecycle_document_gaps"] = {
     "startsAsyncWorkflow": False,
     "returnsInlineResult": True,
     "invocationGuidance": (
-        "Preview the required and missing lifecycle documents for the trusted SeriesAI company. "
+        "Preview the required and missing lifecycle documents for the trusted Startup Law company. "
         "This operation is read-only and does not send a request or create an action item."
     ),
     "callerDescriptionsBySurface": {
@@ -2170,7 +2170,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 "assigneeUserId": "assignee_user_id",
             },
             "invocationGuidance": (
-                "This legacy SeriesAI company-task caller maps to the universal action-item "
+                "This legacy Startup Law company-task caller maps to the universal action-item "
                 "operation for app IDs 3 and 4. Use the trusted caseId and appId from the "
                 "active company workspace. For one task assignment or self-assignment, use "
                 "operation=update with item_id and assigned_to; assignee only filters by the "
@@ -2283,7 +2283,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 "Use organization_id only for the trusted selected company scope supplied in this request; "
                 "it is the selected company caseId, not the user's firm organizationId. Never invent or substitute "
                 "an organization id; if no verified company scope is available, ask which company to select. "
-                "Read connected revenue metrics for the trusted SeriesAI company only. "
+                "Read connected revenue metrics for the trusted Startup Law company only. "
                 "Do not report an unconnected connector as zero."
             ),
         },
@@ -2301,7 +2301,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 "Use organization_id only for the trusted selected company scope supplied in this request; "
                 "it is the selected company caseId, not the user's firm organizationId. Never invent or substitute "
                 "an organization id; if no verified company scope is available, ask which company to select. "
-                "Read recent connected sales for the trusted SeriesAI company only. "
+                "Read recent connected sales for the trusted Startup Law company only. "
                 "Do not report an unconnected connector as zero."
             ),
         },
@@ -2402,7 +2402,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "argumentBindings": {"deadlineId": "deadline_id"},
             "requiresCaseId": True,
             "invocationGuidance": (
-                "Acknowledge only the exact deadlineId in the trusted SeriesAI case and app scope. "
+                "Acknowledge only the exact deadlineId in the trusted Startup Law case and app scope. "
                 "Call first without approved to return a no-write preview; set approved=true only after "
                 "the user explicitly confirms that preview."
             ),
@@ -2421,7 +2421,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             },
             "requiresCaseId": True,
             "invocationGuidance": (
-                "Use this legacy caller name only for a SeriesAI company deadline. "
+                "Use this legacy caller name only for a Startup Law company deadline. "
                 "Preserve the requested add/create, update, or delete operation and use the exact trusted company "
                 "case scope."
             ),
@@ -2438,7 +2438,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "requiresCaseId": True,
             "argumentBindings": {"lifecycleStage": "lifecycle_stage"},
             "invocationGuidance": (
-                "Preview the required and missing lifecycle documents for the trusted SeriesAI company. "
+                "Preview the required and missing lifecycle documents for the trusted Startup Law company. "
                 "This operation is read-only and does not send a request or create an action item."
             ),
         },
@@ -2703,7 +2703,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 "userId is not forwarded as a query parameter. Defaults exclude calendar and booking rows, "
                 "require displayable events, and preserve newest-first ordering. The legacy default limit is 10 "
                 "and permits larger explicit requests; the shared endpoint accepts any positive resultLimit and "
-                "reports totalCount/truncated. The Django SeriesAI projection regression covers the legacy timeline "
+                "reports totalCount/truncated. The Django Startup Law projection regression covers the legacy timeline "
                 "envelope, Slack summary/view, and email_body/text rendering. This mapping is scoped to apps 3/4; "
                 "deployed ChatProxy execution and authenticated Slack/email channel parity remain unverified. "
                 "This read-only DynamoDB "
@@ -2759,7 +2759,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 "shared endpoint's includeLegacyCompanyDeadlines projection merges app-scoped timeline and "
                 "embedded deadlines, considers only dated timeline candidates, uses exact date/label duplicate "
                 "matching with embedded-record precedence, filters external-calendar rows to the authenticated "
-                "user, and defaults undated embedded deadlines to seven days ahead. The SeriesAI response "
+                "user, and defaults undated embedded deadlines to seven days ahead. The Startup Law response "
                 "projection exposes the legacy deadlines/email/Slack summary shape, and the shared endpoint "
                 "supports any positive resultLimit. Contract tests cover the compatibility projection; live "
                 "authenticated ChatProxy and Slack/email parity remain unverified."

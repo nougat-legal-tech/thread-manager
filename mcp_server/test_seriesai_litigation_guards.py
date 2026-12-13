@@ -1,4 +1,4 @@
-"""Regression coverage for the MCP server's SeriesAI litigation boundary."""
+"""Regression coverage for the MCP server's Startup Law litigation boundary."""
 
 import asyncio
 import importlib.util
@@ -37,7 +37,7 @@ SPEC.loader.exec_module(server)
 )
 def test_seriesai_litigation_tools_fail_closed_before_http(tool, args, kwargs, monkeypatch):
     async def unexpected_post(*_args, **_kwargs):
-        raise AssertionError("SeriesAI litigation tool reached the Django API")
+        raise AssertionError("Startup Law litigation tool reached the Django API")
 
     monkeypatch.setattr(server, "_post", unexpected_post)
 
