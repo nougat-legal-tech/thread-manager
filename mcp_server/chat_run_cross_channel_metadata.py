@@ -1615,7 +1615,7 @@ CHAT_RUN_CROSS_CHANNEL_MCP_METADATA = {
     },
     "list_uploaded_documents": {
         "appIds": ["1", "2", "3", "4", "5"],
-        "description": "List the files the authenticated user uploaded to a case workspace.",
+        "description": "List files from the authenticated case workspace. An optional filenameQuery returns a bounded, newest-first set of filename candidates.",
         "destructive": False,
         "mappingQuality": "exact",
         "mutatesState": False,

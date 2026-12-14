@@ -2037,7 +2037,56 @@ MCP_FUNCTION_METADATA["update_user_hourly_rate"] = {
     ),
 }
 
+MCP_FUNCTION_METADATA["list_case_email_agent_drafts"] = {
+    "operationIds": ["list-case-email-agent-drafts"],
+    "surfaces": ["chat_proxy", "intent_handler"],
+    "appIds": ["1", "2", "3", "4", "5"],
+    "requiresCaseId": True,
+    "mutatesState": False,
+    "requiresExplicitConfirmation": False,
+    "sendsExternalMessage": False,
+    "sendsUserEmail": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "callerResultProjection": {
+        "surface": "slack",
+        "sourcePath": "items",
+        "targetKey": "slackEmailDraftSummary",
+        "maxItems": 10,
+        "allowedFields": ["updatedAt", "subject", "status", "recipientCount"],
+        "fieldMappings": {"subject": "draftSubject"},
+        "countFields": {"recipientCount": {"sourcePath": "toRecipients"}},
+    },
+    "invocationGuidance": (
+        "Use the authenticated caseId and appId. The default omits archived drafts; request status='archived' "
+        "to inspect archived drafts. This operation is read-only and never sends email."
+    ),
+}
+
 MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
+    "list_case_email_agent_drafts": (
+        {
+            "name": "retrieve_case_email_drafts",
+            "operationId": "list-case-email-agent-drafts",
+            "surfaces": ["chat_proxy", "intent_handler"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2", "3", "4", "5"],
+            "requiresCaseId": True,
+            "mutatesState": False,
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "argumentBindings": {
+                "caseId": "case_id",
+                "appId": "app_id",
+                "status": "status",
+                "resultLimit": "limit",
+                "nextToken": "next_token",
+            },
+            "invocationGuidance": (
+                "Use the authenticated caseId and appId. By default archived drafts are omitted; pass status='archived' "
+                "only when the user asks for archived drafts. This operation only reads saved drafts and never sends email."
+            ),
+        },
+    ),
     "get_case_calendar": (
         {
             "name": "retrieve_case_calendar",
@@ -3355,10 +3404,13 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         "orchestrationCategoryIds": ["documents_research"],
         "invocationGuidance": (
             "This read-only IntentHandler request is routed through ChatProxy. Navigate to documents_research and "
-            "use list_uploaded_documents with the trusted case_id to find the latest financing document. Summarize "
-            "only a file selected from that authorized result with summarize_document, passing its exact file_id, "
-            "file_key, or docket_entry_id and the trusted case/app scope. If no readable financing document is "
-            "returned, say that it is unavailable; do not invent document content or recency."
+            "use list_uploaded_documents with the trusted case_id and an AI-selected filename_query of likely "
+            "financing terms separated by | to return bounded, newest-first filename candidates. Summarize only "
+            "a relevant file selected from that authorized result with summarize_document, passing its exact file_id, "
+            "file_key, or docket_entry_id and trusted case/app scope. Filename matching does not establish document "
+            "content or absence: if no candidate is returned, report the no-match and ask for a known location or "
+            "attachment only if the user has not already supplied that information; do not claim that no financing "
+            "document exists."
         ),
     },
     {

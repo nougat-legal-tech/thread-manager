@@ -1734,6 +1734,26 @@ async def get_case_calendar(
 
 @mcp.tool(
     description=(
+        "List saved email-agent drafts for an authorized case. The default omits archived drafts; "
+        "request status='archived' to inspect them. This lists drafts only and never sends email."
+    )
+)
+async def list_case_email_agent_drafts(
+    ctx: Context,
+    case_id: str,
+    app_id: str,
+    status: str | None = None,
+    limit: int | None = None,
+    next_token: str | None = None,
+) -> dict:
+    params = {"caseId": case_id, "appId": app_id}
+    for key, value in (("status", status), ("limit", limit), ("nextToken", next_token)):
+        _set_payload_value(params, key, value)
+    return await _get(ctx, "/api/case-email-drafts/", params)
+
+
+@mcp.tool(
+    description=(
         "Generate or regenerate an AI meeting-preparation brief only when the user explicitly asks. "
         "Use the authenticated user's meeting details; never invent an event, attendee, date, or case. "
         "When a caseId is supplied Django checks that the authenticated user can access it. "
@@ -2985,9 +3005,22 @@ async def get_relativity_document(
     return await _post(ctx, "/api/core/integrations/relativity/documents/detail", body)
 
 
-@mcp.tool(description="List documents uploaded to the authenticated user's case workspace.")
-async def list_uploaded_documents(ctx: Context, case_id: str) -> dict:
-    return await _post(ctx, "/api/user-document-delivery/", {"mode": "list", "caseId": case_id})
+@mcp.tool(
+    description=(
+        "List documents uploaded to the authenticated user's case workspace. Optionally provide "
+        "filename_query as pipe-separated likely filename terms to return a bounded, newest-first "
+        "candidate list; no filename match does not prove the document is absent."
+    )
+)
+async def list_uploaded_documents(
+    ctx: Context,
+    case_id: str,
+    filename_query: str | None = None,
+) -> dict:
+    payload: dict[str, object] = {"mode": "list", "caseId": case_id}
+    if filename_query is not None:
+        payload["filenameQuery"] = filename_query
+    return await _post(ctx, "/api/user-document-delivery/", payload)
 
 
 @mcp.tool(

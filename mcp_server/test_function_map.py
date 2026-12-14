@@ -255,6 +255,32 @@ def test_case_calendar_caller_alias_is_navigable_to_registered_mcp_schema():
     }
 
 
+def test_case_email_drafts_caller_alias_is_navigable_to_registered_mcp_schema():
+    registered = {
+        tool.name: tool
+        for tool in server.mcp._tool_manager.list_tools()
+    }
+    assert "list_case_email_agent_drafts" in registered
+
+    index = _run_immediate(server.browse_function_map(object()))
+    category_id = next(
+        category["id"]
+        for category in index["categories"]
+        if any(
+            record.get("name") == "list_case_email_agent_drafts"
+            for record in _run_immediate(server.browse_function_map(object(), category_id=category["id"])).get("functions", [])
+        )
+    )
+    selected = _run_immediate(server.browse_function_map(object(), category_id=category_id))
+    operation = next(record for record in selected["functions"] if record["name"] == "list_case_email_agent_drafts")
+    alias = next(item for item in operation["callerAliases"] if item["name"] == "retrieve_case_email_drafts")
+
+    assert operation["mcpCallable"] is True
+    assert operation["dispatchTargetsByAlias"]["retrieve_case_email_drafts"]["operation"] == "list_case_email_agent_drafts"
+    assert alias["argumentBindings"]["caseId"] == "case_id"
+    assert operation["inputSchema"] == registered["list_case_email_agent_drafts"].parameters
+
+
 def test_recent_company_ops_calls_remain_navigable_without_practice_mcp_handlers():
     index = _run_immediate(server.browse_function_map(object()))
     category_records = {}

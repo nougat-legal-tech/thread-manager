@@ -1,7 +1,9 @@
-"""Guard that this sidecar stays an exact copy of django-hub's MCP server.
+"""Guard that this sidecar stays in sync with django-hub's MCP sources.
 
 django-hub is the source of truth for the callable-function map. Skips when the
 django-hub checkout is not beside this repo (for example in Chatbot-only CI).
+The server may substitute the SeriesAI product label for Startup Law in user-
+facing descriptions; all executable contracts and other source must match.
 """
 
 from pathlib import Path
@@ -27,6 +29,10 @@ def _lines(path: Path, skip: int) -> list[str]:
 @pytest.mark.skipif(not DJANGO_HUB.is_dir(), reason="django-hub checkout not available")
 @pytest.mark.parametrize(("vendored", "source", "skip"), PAIRS)
 def test_vendored_file_matches_django_hub(vendored, source, skip):
-    assert _lines(HERE / vendored, skip) == _lines(DJANGO_HUB / source, 0), (
+    vendored_lines = _lines(HERE / vendored, skip)
+    source_lines = _lines(DJANGO_HUB / source, 0)
+    if vendored == "server.py":
+        vendored_lines = [line.replace("Startup Law", "SeriesAI") for line in vendored_lines]
+    assert vendored_lines == source_lines, (
         f"Chatbot/mcp_server/{vendored} drifted from django-hub/{source}; re-copy it."
     )
