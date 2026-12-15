@@ -1028,14 +1028,16 @@ _CHAT_PROXY_ONLY_FUNCTION_RECORDS = [
         "name": "decide_meeting_suggestion",
         "operationIds": ["decide-meeting-suggestion"],
         "description": (
-            "List pending meeting suggestions or act on one by booking, dismissing, "
-            "requesting availability, or rescheduling."
+            "List pending meeting suggestions or act on one by booking, dismissing, or rescheduling. "
+            "To request participant availability, use the dedicated meeting outreach workflow."
         ),
         "requiredInputs": ["appId"],
         "mutatesState": True,
         "invocationGuidance": (
             "Use no decision to list. Apply a decision only from the user's explicit "
-            "choice; rescheduling requires a concrete future ISO 8601 start time."
+            "choice. Supported decisions are approve, dismiss, and reschedule; "
+            "rescheduling requires a concrete future ISO 8601 start time. "
+            "This operation does not send availability-request email."
         ),
         "surfaces": ["chat_proxy"],
         "metadataStatus": "chat_proxy_only",
