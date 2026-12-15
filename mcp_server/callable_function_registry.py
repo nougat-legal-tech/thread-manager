@@ -2064,7 +2064,10 @@ MCP_FUNCTION_METADATA["list_case_email_agent_drafts"] = {
     ),
 }
 
-for _draft_operation in ("update_case_email_draft", "archive_case_email_draft", "delete_case_email_draft"):
+for _draft_operation in (
+    "update_case_email_draft", "archive_case_email_draft", "delete_case_email_draft",
+    "update_case_email_message", "delete_case_email_message",
+):
     MCP_FUNCTION_METADATA[_draft_operation] = {
         "surfaces": ["chat_proxy", "intent_handler", "mcp"],
         "appIds": ["1", "2", "3", "4", "5"],
@@ -2076,7 +2079,7 @@ for _draft_operation in ("update_case_email_draft", "archive_case_email_draft", 
         "startsAsyncWorkflow": False,
         "returnsInlineResult": True,
         "invocationGuidance": (
-            "Use the draftId from the authorized case draft list and the trusted case and app. "
+            "Use the exact resource IDs from the authorized case and the trusted case and app. "
             "First call without confirm to preview the exact change. Apply only after the user approves "
             "that preview. The chat proxy supplies confirmation from trusted approval state."
         ),

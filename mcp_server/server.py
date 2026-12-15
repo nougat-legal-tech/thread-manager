@@ -1752,8 +1752,89 @@ async def list_case_email_agent_drafts(
     return await _get(ctx, "/api/case-email-drafts/", params)
 
 
+async def _change_case_email_message(
+    ctx: Context, *, operation: str, case_id: str, app_id: str, integration_id: str,
+    message_id: str, confirm: bool, changes: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if not all(str(value or "").strip() for value in (case_id, app_id, integration_id, message_id)):
+        raise ValueError("case_id, app_id, integration_id and message_id are required")
+    changes = changes or {}
+    if operation == "update" and not changes:
+        raise ValueError("At least one routing field is required")
+    message = await _get(ctx, "/api/case-email-message-scope/", {
+        "caseId": case_id, "appId": app_id, "integrationId": integration_id, "messageId": message_id,
+    })
+    if not isinstance(message, dict) or message.get("messageId") != message_id:
+        raise ValueError("The message is not available for this case and app")
+    if not confirm:
+        return {
+            "status": "confirmation_required", "operation": operation, "caseId": case_id,
+            "appId": app_id, "integrationId": integration_id, "messageId": message_id,
+            "changes": changes, "message": "Review the change and ask the user to approve. Nothing has been changed.",
+        }
+    if not _harness_confirmed_approval(ctx):
+        raise ValueError("This message change needs the user's own confirmation of the preview")
+    if operation == "update":
+        query = """mutation UpdateEmailMessage($input: EmailMessageUpdateInput!, $appId: String!, $caseId: String!) {
+          updateEmailMessage(input: $input) { emailMessage { integrationId messageId decision group
+            caseImportanceRanking: caseImportanceForCase(appId: $appId, caseId: $caseId) } }
+        }"""
+        name = "UpdateEmailMessage"
+        variables = {"appId": app_id, "caseId": case_id, "input": {
+            "integrationId": integration_id, "messageId": message_id, **changes,
+            **({"caseId": case_id} if "caseImportanceRanking" in changes else {}),
+        }}
+        result_key = "updateEmailMessage"
+    elif operation == "delete":
+        query = """mutation DeleteEmailMessage($integrationId: String!, $messageId: String!, $caseId: String) {
+          deleteEmailMessage(integrationId: $integrationId, messageId: $messageId, caseId: $caseId) { success }
+        }"""
+        name, result_key = "DeleteEmailMessage", "deleteEmailMessage"
+        variables = {"integrationId": integration_id, "messageId": message_id, "caseId": case_id}
+    else:
+        raise ValueError("Unknown message operation")
+    payload = await _post(ctx, "/api/core/graphql/", {"operationName": name, "query": query, "variables": variables})
+    if not isinstance(payload, dict) or payload.get("errors"):
+        raise ValueError("Message change failed authorization or validation")
+    result = (payload.get("data") or {}).get(result_key)
+    if not isinstance(result, dict) or (operation == "delete" and not result.get("success")) or (
+        operation == "update" and not result.get("emailMessage")
+    ):
+        raise ValueError("The message change did not return a successful result")
+    return {"status": "updated" if operation == "update" else "unlinked", "caseId": case_id,
+            "integrationId": integration_id, "messageId": message_id, "result": result}
+
+
+@mcp.tool(description="Preview or update routing fields on an authorized case email. Ask for approval before applying.")
+async def update_case_email_message(
+    ctx: Context, case_id: str, app_id: str, integration_id: str, message_id: str,
+    decision: str | None = None, group: str | None = None, case_importance_ranking: int | None = None,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    changes = {key: value for key, value in (
+        ("decision", decision), ("group", group), ("caseImportanceRanking", case_importance_ranking),
+    ) if value is not None}
+    return await _change_case_email_message(ctx, operation="update", case_id=case_id, app_id=app_id,
+                                            integration_id=integration_id, message_id=message_id,
+                                            confirm=confirm, changes=changes)
+
+
+@mcp.tool(description="Preview or unlink an email from one authorized case after approval. The mailbox message is preserved.")
+async def delete_case_email_message(
+    ctx: Context, case_id: str, app_id: str, integration_id: str, message_id: str, confirm: bool = False,
+) -> dict[str, Any]:
+    return await _change_case_email_message(ctx, operation="delete", case_id=case_id, app_id=app_id,
+                                            integration_id=integration_id, message_id=message_id, confirm=confirm)
+
+
 async def _change_case_email_draft(  # noqa: C901 - preserve mutation authorization and confirmation gates
-    ctx: Context, *, operation: str, case_id: str, app_id: str, draft_id: str, confirm: bool,
+    ctx: Context,
+    *,
+    operation: str,
+    case_id: str,
+    app_id: str,
+    draft_id: str,
+    confirm: bool,
     changes: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if not all(str(value or "").strip() for value in (case_id, app_id, draft_id)):
@@ -1761,16 +1842,27 @@ async def _change_case_email_draft(  # noqa: C901 - preserve mutation authorizat
     changes = changes or {}
     if operation == "update" and not changes:
         raise ValueError("At least one draft field to update is required")
-    draft = await _get(ctx, "/api/case-email-draft-detail/", {
-        "caseId": case_id, "appId": app_id, "draftId": draft_id,
-    })
+    draft = await _get(
+        ctx,
+        "/api/case-email-draft-detail/",
+        {
+            "caseId": case_id,
+            "appId": app_id,
+            "draftId": draft_id,
+        },
+    )
     if not isinstance(draft, dict) or draft.get("draftId") != draft_id:
         raise ValueError("The draft is not available for this case and app")
     if not confirm:
         return {
-            "status": "confirmation_required", "operation": operation, "caseId": case_id,
-            "appId": app_id, "draftId": draft_id, "draftSubject": draft.get("draftSubject"),
-            "changes": changes, "message": "Review this draft change and ask the user to approve. Nothing has been saved.",
+            "status": "confirmation_required",
+            "operation": operation,
+            "caseId": case_id,
+            "appId": app_id,
+            "draftId": draft_id,
+            "draftSubject": draft.get("draftSubject"),
+            "changes": changes,
+            "message": "Review this draft change and ask the user to approve. Nothing has been saved.",
         }
     if not _harness_confirmed_approval(ctx):
         raise ValueError("This draft change needs the user's own confirmation of the preview")
@@ -1797,42 +1889,78 @@ async def _change_case_email_draft(  # noqa: C901 - preserve mutation authorizat
     if not isinstance(payload, dict) or payload.get("errors"):
         raise ValueError("Draft change failed authorization or validation")
     result = (payload.get("data") or {}).get(result_key)
-    if not isinstance(result, dict) or (operation == "delete" and not result.get("success")) or (
-        operation != "delete" and not result.get("emailAgentDraft")
+    if (
+        not isinstance(result, dict)
+        or (operation == "delete" and not result.get("success"))
+        or (operation != "delete" and not result.get("emailAgentDraft"))
     ):
         raise ValueError("The draft change did not return a successful result")
-    return {"status": {"update": "updated", "archive": "archived", "delete": "deleted"}[operation],
-            "caseId": case_id, "appId": app_id, "draftId": draft_id, "result": result}
+    return {
+        "status": {"update": "updated", "archive": "archived", "delete": "deleted"}[operation],
+        "caseId": case_id,
+        "appId": app_id,
+        "draftId": draft_id,
+        "result": result,
+    }
 
 
-@mcp.tool(description="Preview or, after the user's approval, update an authorized case email draft. Only include requested fields.")
+@mcp.tool(
+    description="Preview or, after the user's approval, update an authorized case email draft. Only include requested fields."
+)
 async def update_case_email_draft(
-    ctx: Context, case_id: str, app_id: str, draft_id: str, draft_subject: str | None = None,
-    draft_body_html: str | None = None, status: str | None = None, to_recipients: list[str] | None = None,
-    cc_recipients: list[str] | None = None, bcc_recipients: list[str] | None = None, confirm: bool = False,
+    ctx: Context,
+    case_id: str,
+    app_id: str,
+    draft_id: str,
+    draft_subject: str | None = None,
+    draft_body_html: str | None = None,
+    status: str | None = None,
+    to_recipients: list[str] | None = None,
+    cc_recipients: list[str] | None = None,
+    bcc_recipients: list[str] | None = None,
+    confirm: bool = False,
 ) -> dict[str, Any]:
-    changes = {key: value for key, value in (
-        ("draftSubject", draft_subject), ("draftBody", draft_body_html), ("status", status),
-        ("toRecipients", to_recipients), ("ccRecipients", cc_recipients), ("bccRecipients", bcc_recipients),
-    ) if value is not None}
-    return await _change_case_email_draft(ctx, operation="update", case_id=case_id, app_id=app_id,
-                                          draft_id=draft_id, confirm=confirm, changes=changes)
+    changes = {
+        key: value
+        for key, value in (
+            ("draftSubject", draft_subject),
+            ("draftBody", draft_body_html),
+            ("status", status),
+            ("toRecipients", to_recipients),
+            ("ccRecipients", cc_recipients),
+            ("bccRecipients", bcc_recipients),
+        )
+        if value is not None
+    }
+    return await _change_case_email_draft(
+        ctx, operation="update", case_id=case_id, app_id=app_id, draft_id=draft_id, confirm=confirm, changes=changes
+    )
 
 
 @mcp.tool(description="Preview or, after the user's approval, archive an authorized case email draft.")
 async def archive_case_email_draft(
-    ctx: Context, case_id: str, app_id: str, draft_id: str, confirm: bool = False,
+    ctx: Context,
+    case_id: str,
+    app_id: str,
+    draft_id: str,
+    confirm: bool = False,
 ) -> dict[str, Any]:
-    return await _change_case_email_draft(ctx, operation="archive", case_id=case_id, app_id=app_id,
-                                          draft_id=draft_id, confirm=confirm)
+    return await _change_case_email_draft(
+        ctx, operation="archive", case_id=case_id, app_id=app_id, draft_id=draft_id, confirm=confirm
+    )
 
 
 @mcp.tool(description="Preview or, after the user's approval, delete an authorized case email draft.")
 async def delete_case_email_draft(
-    ctx: Context, case_id: str, app_id: str, draft_id: str, confirm: bool = False,
+    ctx: Context,
+    case_id: str,
+    app_id: str,
+    draft_id: str,
+    confirm: bool = False,
 ) -> dict[str, Any]:
-    return await _change_case_email_draft(ctx, operation="delete", case_id=case_id, app_id=app_id,
-                                          draft_id=draft_id, confirm=confirm)
+    return await _change_case_email_draft(
+        ctx, operation="delete", case_id=case_id, app_id=app_id, draft_id=draft_id, confirm=confirm
+    )
 
 
 @mcp.tool(
@@ -7136,6 +7264,7 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
         "matching count and per-run limit from matterSelectorPreview. Use only a public legal question with "
         "no personal or confidential matter details. Show the exact question and keep delivery in_app. "
         "Set include_matter_files only if the user explicitly asks to also search indexed files in the matter. "
+        "Set research_citation_format when the user requests source citations or titles with citations. "
         "If the API says matter file research is unavailable, ask before switching to public sources only. "
         "When the user ties the research to a pending motion in one chosen matter, set research_motion to a short "
         "name for it (such as 'motion to dismiss'); each run then skips once the docket shows it was decided."
@@ -7160,6 +7289,7 @@ async def propose_automation(
     research_matter_selector: Literal["my_active_matters"] | None = None,
     include_matter_files: bool = False,
     research_motion: str | None = None,
+    research_citation_format: Literal["bluebook", "inline"] | None = None,
 ) -> dict:
     """Save an automation proposal; the user must confirm before it runs."""
     spec = {"reportId": report_id} if kind == "report" else {"prompt": prompt}
@@ -7185,6 +7315,7 @@ async def propose_automation(
         "name": name,
         "kind": kind,
         "spec": spec,
+        **({"harnessControls": {"research.citationFormat": research_citation_format}} if research_citation_format else {}),
         "cadence": cadence,
         "scope": {"type": scope_type, "id": scope_id},
         "appId": app_id,
