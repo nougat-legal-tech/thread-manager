@@ -1427,7 +1427,7 @@ async def get_case_metadata(
 
 @mcp.tool(
     description=(
-        "List action items and recommendations for a case. For a Startup Law company with no saved tasks, "
+        "List action items and recommendations for a case. For a SeriesAI company with no saved tasks, "
         "set include_lifecycle_suggestions=true to also derive read-only follow-ups from its lifecycle stage, "
         "important-date history, and existing legacy cap-table entries."
     ),
@@ -1526,7 +1526,7 @@ async def bulk_edit_case_action_items(
 @mcp.tool(
     description=(
         "Create, update, or delete case action items with target resolution across practice areas. Supply app_id when the case ID "
-        "exists in multiple products, including Startup Law apps 3 and 4. On update, use assistant_excerpt to leave a concise verified result or a blocker "
+        "exists in multiple products, including SeriesAI apps 3 and 4. On update, use assistant_excerpt to leave a concise verified result or a blocker "
         "and next human action visible on the task. For create or update requests, action_items can batch changes and "
         "assignee or assigned_to can provide a default owner. Use apply_to_all only when the user explicitly selects every matching task; "
         "the same operation then uses the shared bulk endpoint. When the user asks only to preview, draft, or see what would change, "
@@ -1658,7 +1658,7 @@ async def edit_case_action_items(  # noqa: C901 - supports the documented single
     description=(
         "List deadlines and important dates for an authorized case. Optionally filter by date range, event type, "
         "source kind, practice area, or lifecycle stage; optionally exclude provider-imported calendar rows or booking projections; "
-        "optionally include legacy embedded company deadlines for Startup Law cases or filter to upcoming deadlines; "
+        "optionally include legacy embedded company deadlines for SeriesAI cases or filter to upcoming deadlines; "
         "for compliance deadline requests, set exclude_external_calendar=true; "
         "optionally require at least one displayable date or event label, select ascending or descending date order, "
         "filter to dates that are still open, and limit the returned items. For a historical timeline, use descending order and exclude external calendar "
@@ -1750,6 +1750,28 @@ async def list_case_email_agent_drafts(
     for key, value in (("status", status), ("limit", limit), ("nextToken", next_token)):
         _set_payload_value(params, key, value)
     return await _get(ctx, "/api/case-email-drafts/", params)
+
+
+@mcp.tool(
+    description="Check saved email connection metadata for the authenticated user and selected app. This does not validate current provider credentials."
+)
+async def check_email_connection_status(ctx: Context, app_id: str) -> dict:
+    return await _get(ctx, "/api/email-connection-status/", {"appId": app_id})
+
+
+@mcp.tool(description="List relevant email messages filed to an authorized case across the authenticated user's connected mailboxes. Supports an optional owned integrationId and pagination; never accepts user identity IDs.")
+async def list_case_email_timeline(
+    ctx: Context,
+    case_id: str,
+    app_id: str,
+    integration_id: str | None = None,
+    limit: int | None = None,
+    next_token: str | None = None,
+) -> dict:
+    params = {"caseId": case_id, "appId": app_id}
+    for key, value in (("integrationId", integration_id), ("limit", limit), ("nextToken", next_token)):
+        _set_payload_value(params, key, value)
+    return await _get(ctx, "/api/case-email-timeline/", params)
 
 
 @mcp.tool(
@@ -3376,7 +3398,7 @@ async def get_seriesai_company_details(
     caseId: str,  # noqa: N803 - MCP schema exposes camelCase fields.
     appId: str,  # noqa: N803 - MCP schema exposes camelCase fields.
 ) -> dict:
-    """Read details for the authenticated Startup Law company identified by caseId."""
+    """Read details for the authenticated SeriesAI company identified by caseId."""
     return await _post(
         ctx,
         "/api/tools/execute/",
@@ -3392,7 +3414,7 @@ async def get_seriesai_company_details(
 
 @mcp.tool(
     description=(
-        "Preview or advance an authorized Startup Law company's lifecycle stage. For a Slack read-only "
+        "Preview or advance an authorized SeriesAI company's lifecycle stage. For a Slack read-only "
         "request to move forward one stage, call with dryRun=true and omit lifecycleStage; the preview "
         "returns the current stage, proposed next stage, and source without writing. For an explicitly "
         "requested target stage, include lifecycleStage with dryRun=true. Only set approved=true after "
@@ -3422,7 +3444,7 @@ async def advance_lifecycle_stage(
 
 @mcp.tool(
     description=(
-        "Preview lifecycle documents required for an authorized Startup Law company and identify the missing items. "
+        "Preview lifecycle documents required for an authorized SeriesAI company and identify the missing items. "
         "This is read-only and does not send requests or mark documents as requested."
     )
 )
@@ -5168,7 +5190,7 @@ async def edit_case_important_dates(
 
 @mcp.tool(
     description=(
-        "AI-classify Startup Law company lifecycle uploads from filenames and extracted text. "
+        "AI-classify SeriesAI company lifecycle uploads from filenames and extracted text. "
         "First call with dry_run=true to preview the proposed timeline events. Persist only after "
         "the user explicitly approves; caseId and appId are bound to authenticated company scope."
     )
@@ -5640,6 +5662,12 @@ async def generate_motion(
     include_exact_discovery_quotes: bool = False,
     discovery_file_ids: list[str] | None = None,
     app_id: str | None = None,
+    job_id: str | None = None,
+    review_set_id: str | None = None,
+    variant_id: str | None = None,
+    variant_index: int | None = None,
+    variant_count: int | None = None,
+    variant_axes: list[str] | None = None,
 ) -> dict:
     blocked = _seriesai_litigation_block(app_id, "motion_generation")
     if blocked is not None:
@@ -5649,6 +5677,12 @@ async def generate_motion(
         "motion_type": motion_type,
         "asyncInvoke": True,
     }
+    _set_payload_value(payload, "jobId", job_id)
+    _set_payload_value(payload, "reviewSetId", review_set_id)
+    _set_payload_value(payload, "variantId", variant_id)
+    _set_payload_value(payload, "variantIndex", variant_index)
+    _set_payload_value(payload, "variantCount", variant_count)
+    _set_payload_value(payload, "variantAxes", variant_axes)
     _set_payload_value(payload, "support", support)
     _set_payload_value(payload, "date", date)
     _set_payload_value(payload, "appId", app_id)
@@ -5749,6 +5783,12 @@ async def generate_lawsuit(
     include_exact_discovery_quotes: bool = False,
     discovery_file_ids: list[str] | None = None,
     app_id: str | None = None,
+    job_id: str | None = None,
+    review_set_id: str | None = None,
+    variant_id: str | None = None,
+    variant_index: int | None = None,
+    variant_count: int | None = None,
+    variant_axes: list[str] | None = None,
 ) -> dict:
     requested_type = str(motion_type or document_type or "").strip()
     if not requested_type:
@@ -5761,6 +5801,12 @@ async def generate_lawsuit(
         "motionType": requested_type,
         "asyncInvoke": True,
     }
+    _set_payload_value(payload, "jobId", job_id)
+    _set_payload_value(payload, "reviewSetId", review_set_id)
+    _set_payload_value(payload, "variantId", variant_id)
+    _set_payload_value(payload, "variantIndex", variant_index)
+    _set_payload_value(payload, "variantCount", variant_count)
+    _set_payload_value(payload, "variantAxes", variant_axes)
     _set_payload_value(payload, "support", support)
     _set_payload_value(payload, "documentType", document_type)
     _set_payload_value(payload, "date", date)
@@ -6679,7 +6725,7 @@ async def series_ai_request_signatures_via_email(
 
 @mcp.tool(
     description=(
-        "Import the exact user-supplied Startup Law cap-table spreadsheet from its staged company attachment. "
+        "Import the exact user-supplied SeriesAI cap-table spreadsheet from its staged company attachment. "
         "Requires explicit user confirmation. A complete file is committed; an incomplete file is not written "
         "and returns the exact completion question to ask. Never invent an S3 bucket or key."
     )

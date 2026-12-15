@@ -1403,6 +1403,25 @@ describe('ToolService - Action Capability Gating', () => {
       expect(callArgs.tools).toContain(regularTool);
     });
 
+    it('passes the case-roster MCP binding through authorized definition loading', async () => {
+      const rosterTool = `retrieve_case_individuals${Constants.mcp_delimiter}juristai-django`;
+      const capabilities = [AgentCapabilities.tools];
+      const req = createMockReq(capabilities);
+      mockGetEndpointsConfig.mockResolvedValue(createEndpointsConfig(capabilities));
+
+      await loadAgentTools({
+        req,
+        res: {},
+        agent: { id: 'agent_case_roster', tools: [rosterTool] },
+        definitionsOnly: true,
+      });
+
+      expect(mockUserCanUseMCPServers).toHaveBeenCalledWith(req.user, req);
+      expect(mockLoadToolDefinitions).toHaveBeenCalledTimes(1);
+      const [callArgs] = mockLoadToolDefinitions.mock.calls[0];
+      expect(callArgs.tools).toContain(rosterTool);
+    });
+
     it('fails initialization when an explicitly selected MCP tool cannot be resolved', async () => {
       const mcpTool = `search${Constants.mcp_delimiter}warehouse`;
       const capabilities = [AgentCapabilities.tools];

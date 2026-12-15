@@ -1134,10 +1134,9 @@ test.describe('message tree stream operations', () => {
     const baseReply = replyText(`${label}-base`);
     const errorPrompt = `E2E_FORCED_ERROR:${label}`;
     const providerError = `E2E forced stream error ${label}`;
-    const errorText = 'The model provider could not complete this request.';
-    const errorHeadline = `${MOCK_ENDPOINTS[0].label} could not complete this request.`;
+    const errorHeadline = 'The model provider could not complete this request.';
     /** No content policy is configured, so the provider's own words remain available in details. */
-    const errorPayload = `${errorText}\n${JSON.stringify({
+    const errorPayload = `${errorHeadline}\n${JSON.stringify({
       type: 'upstream_model_error',
       message: providerError,
     })}`;

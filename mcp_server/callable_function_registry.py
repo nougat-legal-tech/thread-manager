@@ -1,4 +1,3 @@
-# Vendored from django-hub/jurist_backend/core/services/callable_function_registry.py; keep in parity.
 """Canonical callable-function metadata consumed by existing Django surfaces.
 
 MCP wrappers and external callers are being migrated to this registry in stages.
@@ -1764,9 +1763,11 @@ MCP_FUNCTION_METADATA["list_uploaded_documents"] = {
     "startsAsyncWorkflow": False,
     "returnsInlineResult": True,
     "invocationGuidance": (
-        "List documents only for the authenticated, authorized case. Use file identifiers and dates returned by "
-        "this operation when selecting a document for another read; do not infer a document's recency when the "
-        "result has no date."
+        "List documents only for the authenticated, authorized case. Leave filename_query omitted for a full list; "
+        "for a large workspace, use pipe-separated filename_query terms to get a bounded, newest-first set of "
+        "filename candidates. Filename matching does not establish content or prove absence. Use file identifiers "
+        "and dates returned by this operation when selecting a document for another read; do not infer recency "
+        "when a result has no date."
     ),
 }
 MCP_FUNCTION_METADATA["send_uploaded_documents"] = {
@@ -2063,7 +2064,74 @@ MCP_FUNCTION_METADATA["list_case_email_agent_drafts"] = {
     ),
 }
 
+MCP_FUNCTION_METADATA["check_email_connection_status"] = {
+    "operationIds": ["check-email-connection-status"],
+    "surfaces": ["chat_proxy", "intent_handler"],
+    "appIds": ["1", "2", "3", "4", "5"],
+    "requiresCaseId": False,
+    "mutatesState": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "inputSchemasBySurface": {
+        "chat_proxy": {
+            "type": "object",
+            "properties": {"appId": {"type": "string"}},
+            "required": ["appId"],
+            "additionalProperties": False,
+        }
+    },
+    "invocationGuidance": "Read saved connected provider metadata for the authenticated user and app. This does not test current provider credential health.",
+}
+
+MCP_FUNCTION_METADATA["list_case_email_timeline"] = {
+    "operationIds": ["list-case-email-timeline"],
+    "surfaces": ["chat_proxy", "intent_handler"],
+    "appIds": ["1", "2", "3", "4", "5"],
+    "requiresCaseId": True,
+    "mutatesState": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "inputSchemasBySurface": {
+        "chat_proxy": {
+            "type": "object",
+            "properties": {
+                "caseId": {"type": "string"}, "appId": {"type": "string"},
+                "integrationId": {"type": "string"}, "limit": {"type": "integer"},
+                "nextToken": {"type": "string"},
+            },
+            "required": ["caseId", "appId"], "additionalProperties": False,
+        }
+    },
+    "invocationGuidance": "Use trusted caseId and appId. An integrationId, if supplied, must be returned by this user's connected app-scoped integrations. This is a read-only case email timeline.",
+}
+
 MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
+    "list_case_email_timeline": (
+        {
+            "name": "retrieve_case_email_timeline",
+            "operationId": "list-case-email-timeline",
+            "surfaces": ["chat_proxy", "intent_handler"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2", "3", "4", "5"],
+            "requiresCaseId": True,
+            "mutatesState": False,
+            "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+            "argumentBindings": {"caseId": "case_id", "appId": "app_id", "integrationId": "integration_id", "resultLimit": "limit", "nextToken": "next_token"},
+        },
+    ),
+    "check_email_connection_status": (
+        {
+            "name": "check_email_connection_status",
+            "operationId": "check-email-connection-status",
+            "surfaces": ["chat_proxy", "intent_handler"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2", "3", "4", "5"],
+            "requiresCaseId": False,
+            "mutatesState": False,
+            "trustedScopeBindings": {"app_id": "appId"},
+            "invocationGuidance": "Use the trusted app scope; report saved connection metadata only, not live provider credential health.",
+        },
+    ),
     "list_case_email_agent_drafts": (
         {
             "name": "retrieve_case_email_drafts",
@@ -3130,6 +3198,13 @@ _ADDITIONAL_INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         ("intent_handler",),
     ),
     (
+        "restore_inbox_review_thread",
+        "communications",
+        "Return a manually mapped inbox thread to the review queue within 24 hours without changing its case mapping.",
+        (),
+        ("intent_handler",),
+    ),
+    (
         "retrieve_public_docket_records",
         "case_management",
         "Read public CourtListener docket-entry records by numeric docket ID without purchasing PACER documents.",
@@ -3405,7 +3480,9 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         "invocationGuidance": (
             "This read-only IntentHandler request is routed through ChatProxy. Navigate to documents_research and "
             "use list_uploaded_documents with the trusted case_id and an AI-selected filename_query of likely "
-            "financing terms separated by | to return bounded, newest-first filename candidates. Summarize only "
+            "financing terms separated by | to return bounded, newest-first filename candidates. When the user "
+            "gave an exact title, search that title alone; for a generic recent-financing request, choose likely "
+            "financing filename terms. Summarize only "
             "a relevant file selected from that authorized result with summarize_document, passing its exact file_id, "
             "file_key, or docket_entry_id and trusted case/app scope. Filename matching does not establish document "
             "content or absence: if no candidate is returned, report the no-match and ask for a known location or "
