@@ -1752,6 +1752,105 @@ async def list_case_email_agent_drafts(
     return await _get(ctx, "/api/case-email-drafts/", params)
 
 
+async def _change_case_email_draft(  # noqa: C901 - preserve mutation authorization and confirmation gates
+    ctx: Context, *, operation: str, case_id: str, app_id: str, draft_id: str, confirm: bool,
+    changes: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if not all(str(value or "").strip() for value in (case_id, app_id, draft_id)):
+        raise ValueError("case_id, app_id and draft_id are required")
+    changes = changes or {}
+    if operation == "update" and not changes:
+        raise ValueError("At least one draft field to update is required")
+    draft = await _get(ctx, "/api/case-email-draft-detail/", {
+        "caseId": case_id, "appId": app_id, "draftId": draft_id,
+    })
+    if not isinstance(draft, dict) or draft.get("draftId") != draft_id:
+        raise ValueError("The draft is not available for this case and app")
+    if not confirm:
+        return {
+            "status": "confirmation_required", "operation": operation, "caseId": case_id,
+            "appId": app_id, "draftId": draft_id, "draftSubject": draft.get("draftSubject"),
+            "changes": changes, "message": "Review this draft change and ask the user to approve. Nothing has been saved.",
+        }
+    if not _harness_confirmed_approval(ctx):
+        raise ValueError("This draft change needs the user's own confirmation of the preview")
+    if operation == "update":
+        query = """mutation UpdateEmailAgentDraft($input: EmailAgentDraftUpdateInput!) {
+          updateEmailAgentDraft(input: $input) { emailAgentDraft { draftId status draftSubject toRecipients ccRecipients bccRecipients } }
+        }"""
+        name = "UpdateEmailAgentDraft"
+        variables = {"input": {"draftId": draft_id, **changes}}
+        result_key = "updateEmailAgentDraft"
+    elif operation == "archive":
+        query = """mutation ArchiveEmailAgentDraft($draftId: String!) {
+          archiveEmailAgentDraft(draftId: $draftId) { emailAgentDraft { draftId status } }
+        }"""
+        name, variables, result_key = "ArchiveEmailAgentDraft", {"draftId": draft_id}, "archiveEmailAgentDraft"
+    elif operation == "delete":
+        query = """mutation DeleteEmailAgentDraft($draftId: String!) {
+          deleteEmailAgentDraft(draftId: $draftId) { success }
+        }"""
+        name, variables, result_key = "DeleteEmailAgentDraft", {"draftId": draft_id}, "deleteEmailAgentDraft"
+    else:
+        raise ValueError("Unknown draft operation")
+    payload = await _post(ctx, "/api/core/graphql/", {"operationName": name, "query": query, "variables": variables})
+    if not isinstance(payload, dict) or payload.get("errors"):
+        raise ValueError("Draft change failed authorization or validation")
+    result = (payload.get("data") or {}).get(result_key)
+    if not isinstance(result, dict) or (operation == "delete" and not result.get("success")) or (
+        operation != "delete" and not result.get("emailAgentDraft")
+    ):
+        raise ValueError("The draft change did not return a successful result")
+    return {"status": {"update": "updated", "archive": "archived", "delete": "deleted"}[operation],
+            "caseId": case_id, "appId": app_id, "draftId": draft_id, "result": result}
+
+
+@mcp.tool(description="Preview or, after the user's approval, update an authorized case email draft. Only include requested fields.")
+async def update_case_email_draft(
+    ctx: Context, case_id: str, app_id: str, draft_id: str, draft_subject: str | None = None,
+    draft_body_html: str | None = None, status: str | None = None, to_recipients: list[str] | None = None,
+    cc_recipients: list[str] | None = None, bcc_recipients: list[str] | None = None, confirm: bool = False,
+) -> dict[str, Any]:
+    changes = {key: value for key, value in (
+        ("draftSubject", draft_subject), ("draftBody", draft_body_html), ("status", status),
+        ("toRecipients", to_recipients), ("ccRecipients", cc_recipients), ("bccRecipients", bcc_recipients),
+    ) if value is not None}
+    return await _change_case_email_draft(ctx, operation="update", case_id=case_id, app_id=app_id,
+                                          draft_id=draft_id, confirm=confirm, changes=changes)
+
+
+@mcp.tool(description="Preview or, after the user's approval, archive an authorized case email draft.")
+async def archive_case_email_draft(
+    ctx: Context, case_id: str, app_id: str, draft_id: str, confirm: bool = False,
+) -> dict[str, Any]:
+    return await _change_case_email_draft(ctx, operation="archive", case_id=case_id, app_id=app_id,
+                                          draft_id=draft_id, confirm=confirm)
+
+
+@mcp.tool(description="Preview or, after the user's approval, delete an authorized case email draft.")
+async def delete_case_email_draft(
+    ctx: Context, case_id: str, app_id: str, draft_id: str, confirm: bool = False,
+) -> dict[str, Any]:
+    return await _change_case_email_draft(ctx, operation="delete", case_id=case_id, app_id=app_id,
+                                          draft_id=draft_id, confirm=confirm)
+
+
+@mcp.tool(
+    description="List metadata for the authenticated user's unlinked email drafts in an app. Defaults to drafts awaiting review and never returns draft bodies or sends mail."
+)
+async def list_account_email_agent_drafts(
+    ctx: Context,
+    app_id: str,
+    status: str | None = None,
+    limit: int | None = None,
+    next_token: str | None = None,
+) -> dict:
+    params = {"appId": app_id}
+    for key, value in (("status", status), ("limit", limit), ("nextToken", next_token)):
+        _set_payload_value(params, key, value)
+    return await _get(ctx, "/api/account-email-drafts/", params)
+
+
 @mcp.tool(
     description="Check saved email connection metadata for the authenticated user and selected app. This does not validate current provider credentials."
 )
@@ -1759,7 +1858,9 @@ async def check_email_connection_status(ctx: Context, app_id: str) -> dict:
     return await _get(ctx, "/api/email-connection-status/", {"appId": app_id})
 
 
-@mcp.tool(description="List relevant email messages filed to an authorized case across the authenticated user's connected mailboxes. Supports an optional owned integrationId and pagination; never accepts user identity IDs.")
+@mcp.tool(
+    description="List relevant email messages filed to an authorized case across the authenticated user's connected mailboxes. Supports an optional owned integrationId and pagination; never accepts user identity IDs."
+)
 async def list_case_email_timeline(
     ctx: Context,
     case_id: str,

@@ -2064,6 +2064,57 @@ MCP_FUNCTION_METADATA["list_case_email_agent_drafts"] = {
     ),
 }
 
+for _draft_operation in ("update_case_email_draft", "archive_case_email_draft", "delete_case_email_draft"):
+    MCP_FUNCTION_METADATA[_draft_operation] = {
+        "surfaces": ["chat_proxy", "intent_handler", "mcp"],
+        "appIds": ["1", "2", "3", "4", "5"],
+        "requiresCaseId": True,
+        "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
+        "mutatesState": True,
+        "requiresExplicitConfirmation": True,
+        "sendsExternalMessage": False,
+        "startsAsyncWorkflow": False,
+        "returnsInlineResult": True,
+        "invocationGuidance": (
+            "Use the draftId from the authorized case draft list and the trusted case and app. "
+            "First call without confirm to preview the exact change. Apply only after the user approves "
+            "that preview. The chat proxy supplies confirmation from trusted approval state."
+        ),
+    }
+
+MCP_FUNCTION_METADATA["list_account_email_agent_drafts"] = {
+    "operationIds": ["list-account-email-agent-drafts"],
+    "surfaces": ["chat_proxy", "intent_handler"],
+    "appIds": ["1", "2", "3", "4", "5"],
+    "requiresCaseId": False,
+    "mutatesState": False,
+    "startsAsyncWorkflow": False,
+    "returnsInlineResult": True,
+    "inputSchemasBySurface": {
+        "chat_proxy": {
+            "type": "object",
+            "properties": {
+                "appId": {"type": "string"},
+                "status": {"type": "string"},
+                "limit": {"type": "integer"},
+                "nextToken": {"type": "string"},
+            },
+            "required": ["appId"],
+            "additionalProperties": False,
+        }
+    },
+    "callerResultProjection": {
+        "surface": "slack",
+        "sourcePath": "items",
+        "targetKey": "slackEmailDraftSummary",
+        "maxItems": 10,
+        "allowedFields": ["updatedAt", "subject", "status", "recipientCount"],
+        "fieldMappings": {"subject": "draftSubject"},
+        "countFields": {"recipientCount": {"sourcePath": "toRecipients"}},
+    },
+    "invocationGuidance": "List only the authenticated user's unlinked drafts for the trusted app. Defaults to unsent and edited drafts. Draft bodies are never returned.",
+}
+
 MCP_FUNCTION_METADATA["check_email_connection_status"] = {
     "operationIds": ["check-email-connection-status"],
     "surfaces": ["chat_proxy", "intent_handler"],
@@ -2095,17 +2146,38 @@ MCP_FUNCTION_METADATA["list_case_email_timeline"] = {
         "chat_proxy": {
             "type": "object",
             "properties": {
-                "caseId": {"type": "string"}, "appId": {"type": "string"},
-                "integrationId": {"type": "string"}, "limit": {"type": "integer"},
+                "caseId": {"type": "string"},
+                "appId": {"type": "string"},
+                "integrationId": {"type": "string"},
+                "limit": {"type": "integer"},
                 "nextToken": {"type": "string"},
             },
-            "required": ["caseId", "appId"], "additionalProperties": False,
+            "required": ["caseId", "appId"],
+            "additionalProperties": False,
         }
     },
     "invocationGuidance": "Use trusted caseId and appId. An integrationId, if supplied, must be returned by this user's connected app-scoped integrations. This is a read-only case email timeline.",
 }
 
 MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
+    "list_account_email_agent_drafts": (
+        {
+            "name": "retrieve_account_email_drafts",
+            "operationId": "list-account-email-agent-drafts",
+            "surfaces": ["chat_proxy", "intent_handler"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2", "3", "4", "5"],
+            "requiresCaseId": False,
+            "mutatesState": False,
+            "trustedScopeBindings": {"app_id": "appId"},
+            "argumentBindings": {
+                "appId": "app_id",
+                "status": "status",
+                "resultLimit": "limit",
+                "nextToken": "next_token",
+            },
+        },
+    ),
     "list_case_email_timeline": (
         {
             "name": "retrieve_case_email_timeline",
@@ -2116,7 +2188,13 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
             "requiresCaseId": True,
             "mutatesState": False,
             "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
-            "argumentBindings": {"caseId": "case_id", "appId": "app_id", "integrationId": "integration_id", "resultLimit": "limit", "nextToken": "next_token"},
+            "argumentBindings": {
+                "caseId": "case_id",
+                "appId": "app_id",
+                "integrationId": "integration_id",
+                "resultLimit": "limit",
+                "nextToken": "next_token",
+            },
         },
     ),
     "check_email_connection_status": (

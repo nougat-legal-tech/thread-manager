@@ -817,7 +817,12 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
     for category_id, expected_names in legacy_inventory_by_category.items():
         inventory_category = _run_immediate(server.browse_function_map(object(), category_id))
         inventory_records = {record["name"]: record for record in inventory_category["functions"]}
-        assert expected_names <= inventory_records.keys()
+        alias_records = {
+            alias["name"]: record
+            for record in inventory_records.values()
+            for alias in record.get("callerAliases", [])
+        }
+        assert expected_names <= inventory_records.keys() | alias_records.keys()
         if category_id == "case_management":
             # This legacy caller name maps to the canonical MCP dossier reader;
             # it must not appear as a duplicate inventory row.
@@ -830,7 +835,7 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
             aliases = inventory_records["generate_lawsuit"]["callerAliases"]
             assert "lawsuit_generation" in {alias["name"] for alias in aliases}
         for name in expected_names:
-            record = inventory_records[name]
+            record = inventory_records.get(name) or alias_records[name]
             assert "intent_handler" in record["surfaces"]
             if record["mcpCallable"]:
                 assert "mcp" in record["surfaces"]
