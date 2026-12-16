@@ -3173,6 +3173,52 @@ describe('AgentClient - startup telemetry', () => {
     errorSpy.mockRestore();
   });
 
+  it('stamps an error part with the endpoint the agent ran on, not its backing client', async () => {
+    jest.clearAllMocks();
+    mockCreateRun.mockImplementation(async () => ({
+      Graph: null,
+      processStream: jest.fn(async () => {
+        throw new Error('E2E forced stream error');
+      }),
+      getCalibrationRatio: jest.fn(() => 0),
+    }));
+    mockIsHITLEnabled.mockReturnValue(false);
+    const client = new AgentClient({
+      req: {
+        user: { id: 'user-123' },
+        body: {},
+        config: {
+          endpoints: { [EModelEndpoint.agents]: {} },
+          filters: { messages: { pii: {} } },
+        },
+        _resumableStreamId: 'conversation-custom-endpoint-error',
+      },
+      res: {},
+      agent: {
+        id: 'agent-123',
+        endpoint: 'Mock Provider A',
+        provider: EModelEndpoint.openAI,
+        model_parameters: { model: 'mock-model-a' },
+        hide_sequential_outputs: false,
+      },
+      endpointTokenConfig: {},
+      eventHandlers: {},
+      contentParts: [],
+      collectedUsage: [],
+      artifactPromises: [],
+    });
+    client.conversationId = 'conversation-custom-endpoint-error';
+    client.responseMessageId = 'response-custom-endpoint-error';
+    client.parentMessageId = 'parent-custom-endpoint-error';
+    client.recordCollectedUsage = jest.fn().mockResolvedValue();
+
+    await client.chatCompletion({ payload: [], abortController: new AbortController() });
+
+    expect(client.contentParts).toContainEqual(
+      expect.objectContaining({ type: ContentTypes.ERROR, endpoint: 'Mock Provider A' }),
+    );
+  });
+
   /** A compaction's only record of having been one is the marker on the part it
    *  produced, and Compact runs on whatever leaf the branch ends with. Without
    *  the marker on the failure, a compaction that failed on a user leaf keeps a
