@@ -2220,10 +2220,11 @@ async def decide_meeting_suggestion(
 
 @mcp.tool(
     description=(
-        "Map a specific reviewed email thread to a case using the authenticated user's connected email "
-        "integration. Choose integrationId, providerThreadId, and caseId only from existing connected "
-        "integration and inbox-review results. Before mapping, obtain the user's explicit confirmation and "
-        "pass confirmation='CONFIRM MAP EMAIL THREAD'."
+        "Preview or map a specific reviewed email thread to a case using the authenticated user's connected "
+        "email integration. Choose integrationId, providerThreadId, and caseId only from existing connected "
+        "integration and inbox-review results. First call without confirmation for a read-only preview; after "
+        "the user explicitly approves that exact thread and case, call again with confirmation="
+        "'CONFIRM MAP EMAIL THREAD'."
     ),
 )
 async def map_inbox_review_thread(
@@ -2235,13 +2236,8 @@ async def map_inbox_review_thread(
     app_id: str,
     source: str = "voice",
 ) -> dict[str, Any]:
-    """Reuse the existing intentHandler thread mapper after a voice confirmation gate."""
-    if confirmation != "CONFIRM MAP EMAIL THREAD":
-        return {
-            "error": "confirmation_required",
-            "message": "Ask the user to confirm mapping this exact email thread to this exact case.",
-        }
-    path = f"/api/core/integrations/email/{quote(integration_id, safe='')}/map-thread/voice"
+    """Preview or confirm mapping through Django's authenticated operation."""
+    path = f"/api/core/integrations/email/{quote(integration_id, safe='')}/map-thread"
     return await _post(
         ctx,
         path,
@@ -2250,7 +2246,7 @@ async def map_inbox_review_thread(
             "caseThreadId": case_id,
             "source": source,
             "appId": app_id,
-            "confirmation": confirmation,
+            **({"confirmation": confirmation} if confirmation else {}),
         },
     )
 
