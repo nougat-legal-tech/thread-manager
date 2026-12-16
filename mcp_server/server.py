@@ -2218,6 +2218,19 @@ async def decide_meeting_suggestion(
     return await _post(ctx, path, payload)
 
 
+@mcp.tool(description="List the authenticated user's email messages awaiting manual case review. Filter by connected integration, provider, dates, search, or an accessible case. This is the review queue, not the full mailbox.")
+async def retrieve_inbox_review_items(
+    ctx: Context, app_id: str, integration_id: str | None = None,
+    provider: str | None = None, date_from: str | None = None, date_to: str | None = None,
+    search: str | None = None, case_id: str | None = None, limit: int = 25,
+) -> dict[str, Any]:
+    items = await _get(ctx, "/api/core/integrations/email/review", {
+        "appId": app_id, "integrationId": integration_id, "provider": provider,
+        "startDate": date_from, "endDate": date_to, "search": search,
+        "caseId": case_id, "limit": limit,
+    })
+    return {"items": items, "count": len(items)}
+
 @mcp.tool(
     description=(
         "Preview or map a specific reviewed email thread to a case using the authenticated user's connected "
@@ -2232,8 +2245,8 @@ async def map_inbox_review_thread(
     integration_id: str,
     provider_thread_id: str,
     case_id: str,
-    confirmation: str,
     app_id: str,
+    confirmation: str | None = None,
     source: str = "voice",
 ) -> dict[str, Any]:
     """Preview or confirm mapping through Django's authenticated operation."""

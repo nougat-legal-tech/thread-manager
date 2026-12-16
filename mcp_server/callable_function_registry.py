@@ -1330,6 +1330,17 @@ MCP_FUNCTION_METADATA["decide_meeting_suggestion"] = {
     ),
 }
 
+MCP_FUNCTION_METADATA["retrieve_inbox_review_items"] = {
+    "operationIds": ["retrieve-inbox-review-items"],
+    "surfaces": ["chat_proxy", "chat_run", "mcp"],
+    "mutatesState": False,
+    "requiresExplicitConfirmation": False,
+    "trustedScopeBindings": {"app_id": "appId"},
+    "requiredInputs": ["appId"],
+    "mcpCallable": True,
+    "metadataStatus": "shared_authenticated_mcp",
+    "invocationGuidance": "Use for the manual review queue only. Use search_email_messages for general mailbox searches.",
+}
 MCP_FUNCTION_METADATA["map_inbox_review_thread"] = {
     "operationIds": ["map-inbox-review-thread"],
     "surfaces": ["chat_proxy", "chat_run", "mcp"],
@@ -1337,13 +1348,13 @@ MCP_FUNCTION_METADATA["map_inbox_review_thread"] = {
     "requiresExplicitConfirmation": True,
     "requiresCaseId": True,
     "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
-    "requiredInputs": ["integrationId", "providerThreadId", "caseId", "appId", "confirmation"],
+    "requiredInputs": ["integrationId", "providerThreadId", "caseId", "appId"],
     "mcpCallable": True,
     "metadataStatus": "shared_authenticated_mcp",
     "invocationGuidance": (
         "Use only an integrationId and providerThreadId returned by authenticated email integration/inbox review "
-        "tools and a caseId selected by the user. Confirm the exact thread-to-case mapping before passing "
-        "CONFIRM MAP EMAIL THREAD."
+        "tools and a caseId selected by the user. Call without confirmation for a preview. "
+        "Confirm the exact thread-to-case mapping before passing CONFIRM MAP EMAIL THREAD."
     ),
 }
 
