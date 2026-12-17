@@ -1,6 +1,6 @@
 const uap = require('ua-parser-js');
 const { ViolationTypes } = require('librechat-data-provider');
-const { handleError } = require('@librechat/api');
+const { handleError, isSignedMeetingRequest } = require('@librechat/api');
 const { logViolation } = require('../../cache');
 
 /**
@@ -18,6 +18,9 @@ const { logViolation } = require('../../cache');
  * app.use(uaParser);
  */
 async function uaParser(req, res, next) {
+  if (isSignedMeetingRequest(req, process.env.CHAT_SECRET)) {
+    return next();
+  }
   const { NON_BROWSER_VIOLATION_SCORE: score = 20 } = process.env;
   const ua = uap(req.headers['user-agent']);
 
