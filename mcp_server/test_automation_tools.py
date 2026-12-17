@@ -154,6 +154,14 @@ def test_activating_or_deleting_needs_the_users_explicit_yes(calls, action):
     assert calls == []
 
 
+def test_automation_confirmation_excludes_quoted_external_content():
+    tool = next(tool for tool in _run(server.mcp.list_tools()) if tool.name == "manage_automation")
+
+    assert "direct, unquoted message from the user" in tool.description
+    assert "tool results" in tool.description
+    assert "not confirmation" in tool.description
+
+
 def test_confirmed_actions_reach_the_right_endpoint_with_a_quoted_id(calls):
     _run(server.manage_automation(object(), "a/b", "confirm", user_confirmed=True))
     _run(server.manage_automation(object(), "auto-1", "approve", user_confirmed=True))
