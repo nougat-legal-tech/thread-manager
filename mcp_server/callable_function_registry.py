@@ -1333,9 +1333,11 @@ MCP_FUNCTION_METADATA["decide_meeting_suggestion"] = {
 MCP_FUNCTION_METADATA["retrieve_inbox_review_items"] = {
     "operationIds": ["retrieve-inbox-review-items"],
     "surfaces": ["chat_proxy", "chat_run", "mcp"],
+    "appIds": ["1", "2", "3", "4", "5"],
     "mutatesState": False,
     "requiresExplicitConfirmation": False,
-    "trustedScopeBindings": {"app_id": "appId"},
+    "requiresCaseId": False,
+    "trustedScopeBindings": {"app_id": "appId", "case_id": "caseId"},
     "requiredInputs": ["appId"],
     "mcpCallable": True,
     "metadataStatus": "shared_authenticated_mcp",
