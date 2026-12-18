@@ -1688,6 +1688,7 @@ MCP_FUNCTION_METADATA["manage_workflow_action"] = {
     "trustedConfirmationActions": [
         "generate_safe",
         "generate_financing_doc",
+        "generate_formation_package",
         "generate_board_consent",
         "cap_table_issuance_intent",
         "safe_review_approval",
@@ -2178,6 +2179,28 @@ MCP_FUNCTION_METADATA["list_case_email_timeline"] = {
 }
 
 MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
+    "retrieve_inbox_review_items": (
+        {
+            "name": "retrieve_inbox_review_items",
+            "operationId": "retrieve-inbox-review-items",
+            "surfaces": ["chat_proxy", "intent_handler"],
+            "verification": "verified_contract_mapping",
+            "appIds": ["1", "2", "3", "4", "5"],
+            "requiresCaseId": False,
+            "mutatesState": False,
+            "trustedScopeBindings": {"app_id": "appId", "case_id": "caseId"},
+            "argumentBindings": {
+                "appId": "app_id",
+                "integrationId": "integration_id",
+                "provider": "provider",
+                "dateFrom": "date_from",
+                "dateTo": "date_to",
+                "search": "search",
+                "caseId": "case_id",
+                "resultLimit": "limit",
+            },
+        },
+    ),
     "list_account_email_agent_drafts": (
         {
             "name": "retrieve_account_email_drafts",
@@ -3703,6 +3726,38 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
             "propose seriesai.document.generate through manage_workflow_action with the supplied deal terms. "
             "Show the returned preview and wait for explicit user approval before approving and executing that "
             "proposal. Never send the document or start signatures without a separate request and approval."
+        ),
+    },
+    {
+        "functionId": "generate_formation_package",
+        "name": "generate_formation_package",
+        "categoryId": "company_operations",
+        "description": (
+            "Draft the full incorporation document set into a newly created company workspace. Drafts only; "
+            "nothing is filed with a state and no payment is taken."
+        ),
+        "appIds": ["4"],
+        "requiresCaseId": True,
+        "trustedScopeBindings": {"organizationId": "caseId", "appId": "appId"},
+        "surfaces": ["intent_handler", "chat_proxy"],
+        "mcpCallable": False,
+        "metadataStatus": "chat_proxy_orchestration",
+        "mutatesState": True,
+        "requiresExplicitConfirmation": True,
+        "orchestrationCategoryIds": ["company_operations", "contracts_workflows", "documents_research"],
+        "orchestrationMutationToolNames": ["create_workflow_run", "manage_workflow_action"],
+        "invocationGuidance": (
+            "This IntentHandler request is routed through ChatProxy for a company workspace created for a new "
+            "incorporation. Use AI to turn the conversation into the formation intake: stateOfIncorporation "
+            "(ask, suggesting Delaware, when not given), company_name, authorized_common_shares, par_value, "
+            "incorporator_name and incorporator_address, registered_agent_name and registered_agent_address, "
+            "principal_office_address, directors, president_name, secretary_name, and founders (name, address, "
+            "email, shares). Create a scoped workflow run and propose seriesai.formation.package through "
+            "manage_workflow_action with that intake. The proposal preview lists the documents, any open "
+            "questions and the defaults that would apply; ask the open questions and re-propose rather than "
+            "approving. Wait for explicit user approval before approving and executing. Say plainly that the "
+            "documents are drafts and that nothing has been filed with the state or paid; never ask for card "
+            "numbers, SSNs or ITINs."
         ),
     },
     *(

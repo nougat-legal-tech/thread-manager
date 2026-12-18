@@ -90,6 +90,47 @@ def test_matter_scope_sends_the_matter(calls):
     assert calls[0][1]["caseId"] == "case-1"
 
 
+def test_sub_harness_scope_is_previewed_then_saved_for_that_workflow(calls):
+    result = _run(server.manage_vienna_preference(
+        object(),
+        "set",
+        "draft.mode",
+        "off",
+        scope="sub_harness",
+        app_id="2",
+        sub_harness="email_drafting",
+        expected_revision=4,
+    ))
+    assert result["error"] == "confirmation_required"
+    assert calls[0][1]["action"] == "preview"
+    assert calls[0][1]["scope"] == "sub_harness"
+    assert calls[0][1]["subHarness"] == "email_drafting"
+    calls.clear()
+
+    _run(server.manage_vienna_preference(
+        object(),
+        "set",
+        "draft.mode",
+        "off",
+        scope="sub_harness",
+        app_id="2",
+        sub_harness="email_drafting",
+        expected_revision=4,
+        user_confirmed=True,
+    ))
+
+    assert calls[0][1] == {
+        "action": "set",
+        "key": "draft.mode",
+        "scope": "sub_harness",
+        "appId": "2",
+        "subHarness": "email_drafting",
+        "expectedRevision": 4,
+        "sourceSurface": "chat",
+        "value": "off",
+    }
+
+
 def test_chat_cannot_change_firm_rules_or_unknown_actions(calls):
     for kwargs in ({"action": "set", "scope": "firm_policy"}, {"action": "require"}):
         result = _run(server.manage_vienna_preference(object(), key="draft.mode", user_confirmed=True, **kwargs))
