@@ -39,6 +39,13 @@ def test_reading_returns_settings_and_the_allowed_values(calls):
     assert calls == [(PREFS, {"appId": "2", "caseId": "case-1"}), ("/api/core/vienna/harnesses", None)]
 
 
+def test_preference_tool_explains_registry_controls_and_stage_confirmation():
+    tool = next(tool for tool in _run(server.mcp.list_tools()) if tool.name == "manage_vienna_preference")
+    assert "supportedControls" in tool.description
+    assert "do not invent stages or controls" in tool.description
+    assert "active and suppressed stages" in tool.description
+
+
 def test_unconfirmed_set_only_previews(calls):
     result = _run(server.manage_vienna_preference(object(), "set", "draft.mode", "off", app_id="2"))
     assert result["error"] == "confirmation_required"
