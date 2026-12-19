@@ -83,6 +83,7 @@ test('agent bootstrap persists and repairs the case roster MCP binding', async (
   let agent = {
     id: AGENT_ID,
     author: 'test-user',
+    instructions: 'Preserve existing guidance.',
     tools: ['execute_code'],
     actions: [],
   };
@@ -111,10 +112,13 @@ test('agent bootstrap persists and repairs the case roster MCP binding', async (
   expect(agent.tools).toContain(CASE_ROSTER_TOOL_KEY);
   expect(agent.tools).toContain(MEETING_TOOL_KEY);
   expect(agent.tools).toContain('execute_code');
+  expect(agent.instructions).toContain('Preserve existing guidance.');
+  expect(agent.instructions).toContain('call retrieve_case_individuals');
 
   const repeated = await ensureJuristaiAgentAction({ dryRun: false, deps });
   expect(repeated.changed).toBe(false);
   expect(agent.tools.filter((tool) => tool === CASE_ROSTER_TOOL_KEY)).toHaveLength(1);
+  expect(agent.instructions.split('call retrieve_case_individuals')).toHaveLength(2);
 
   agent = { ...agent, tools: agent.tools.filter((tool) => tool !== CASE_ROSTER_TOOL_KEY) };
   const healed = await ensureJuristaiAgentAction({ dryRun: false, deps });

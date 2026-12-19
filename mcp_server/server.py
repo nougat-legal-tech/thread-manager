@@ -2248,9 +2248,18 @@ async def map_inbox_review_thread(
     app_id: str,
     confirmation: str | None = None,
     source: str = "voice",
+    confirm: bool = False,
 ) -> dict[str, Any]:
     """Preview or confirm mapping through Django's authenticated operation."""
+    if confirmation not in (None, "CONFIRM MAP EMAIL THREAD"):
+        return {"error": "confirmation_required", "message": "Explicit user approval is required to map this thread."}
+    if (confirm or confirmation) and not _harness_confirmed_approval(ctx):
+        return {"error": "confirmation_required", "message": "Explicit user approval is required to map this thread."}
+    if confirm:
+        confirmation = "CONFIRM MAP EMAIL THREAD"
     path = f"/api/core/integrations/email/{quote(integration_id, safe='')}/map-thread"
+    if confirmation and source == "voice":
+        path += "/voice"
     return await _post(
         ctx,
         path,

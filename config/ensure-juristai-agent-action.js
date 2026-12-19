@@ -13,6 +13,8 @@ const connect = require('./connect');
 const { buildAgentTools } = require('./agent-tools');
 
 const CASE_ROSTER_TOOL = 'retrieve_case_individuals_mcp_juristai-django';
+const ROSTER_INSTRUCTION =
+  'For questions about people in the current case, including parties, counsel and judges, call retrieve_case_individuals for the active case before answering. Answer only from the returned roster. If retrieval fails or returns no people, state that you could not verify the roster. Never substitute names from memory or another matter.';
 
 // `~/models` supplies database methods, but the standalone config process does
 // not run the server bootstrap that registers mongoose models. Register them
@@ -133,6 +135,10 @@ async function ensureJuristaiAgentAction({ dryRun = true, deps } = {}) {
   const nextActions = (agent.actions || [])
     .filter((ref) => ref.split(actionDelimiter)[1] !== action_id)
     .concat(actionRef);
+  const currentInstructions = String(agent.instructions || '').trim();
+  const nextInstructions = currentInstructions.includes(ROSTER_INSTRUCTION)
+    ? currentInstructions
+    : [currentInstructions, ROSTER_INSTRUCTION].filter(Boolean).join('\n\n');
 
   // Comparing tool *names* alone is not sufficient: two catalog builds can
   // share the exact same operationIds while differing in parameter schemas
@@ -144,6 +150,7 @@ async function ensureJuristaiAgentAction({ dryRun = true, deps } = {}) {
   const alreadyBound =
     !!domainAction &&
     sameToolSet(agent.tools || [], nextTools) &&
+    currentInstructions === nextInstructions &&
     (agent.actions || []).includes(actionRef) &&
     specUnchanged;
 
@@ -172,7 +179,7 @@ async function ensureJuristaiAgentAction({ dryRun = true, deps } = {}) {
 
   const updatedAgent = await updateAgent(
     { id: agentId },
-    { tools: nextTools, actions: nextActions },
+    { tools: nextTools, actions: nextActions, instructions: nextInstructions },
     { updatingUserId: agent.author, forceVersion: true },
   );
 
