@@ -987,7 +987,7 @@ describe('Error — saved agents', () => {
     expect(document.body.textContent).not.toContain('agent_research');
   });
 
-  it('uses the provider stamped on a persisted error part when the row only identifies the agent', () => {
+  it('keeps the upstream headline provider-neutral when the error part names its provider', () => {
     const failedRow = {
       ...agentRow,
       content: [
@@ -1007,9 +1007,8 @@ describe('Error — saved agents', () => {
       { source: failedRow, partIndex: 0 },
     );
 
-    expect(
-      screen.getByText(localized('com_error_provider_failed', 'Mock Provider A')),
-    ).toBeInTheDocument();
+    expect(screen.getByText(catalog.com_error_upstream_model)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('Mock Provider A');
   });
 
   /** An ephemeral agent's row stores the model itself, since there is no agent id to store. */

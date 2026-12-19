@@ -3757,7 +3757,12 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
             "questions and the defaults that would apply; ask the open questions and re-propose rather than "
             "approving. Wait for explicit user approval before approving and executing. Say plainly that the "
             "documents are drafts and that nothing has been filed with the state or paid; never ask for card "
-            "numbers, SSNs or ITINs."
+            "numbers, SSNs or ITINs. Only after the drafts exist, if the founder asks to file, propose "
+            "seriesai.formation.filing the same way (intake plus principal_address, president_name and "
+            "contact_email). Its preview is the price; if it says filing is not switched on, tell the founder "
+            "Vienna can draft but not file yet. Approving it only sends the founder a Stripe payment link: "
+            "never take payment details in chat. Call the company filed only when the filing status is "
+            "accepted; until then repeat the filing's statusText."
         ),
     },
     *(

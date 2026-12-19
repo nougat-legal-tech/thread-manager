@@ -27,6 +27,7 @@ import { synthesizeBackgroundToolOptions } from '~/agents/background';
 import { mergeSynthesizedToolOptions } from '~/agents/selection';
 import { synthesizeIntentToolOptions } from '~/agents/intent';
 import { getCustomEndpointConfig } from '~/app/config';
+import { selectToolsForApp } from './appTools';
 
 const { mcp_all, mcp_delimiter } = Constants;
 type ModelParametersWithPromptPrefix = AgentModelParameters & { promptPrefix?: string | null };
@@ -339,6 +340,7 @@ export async function loadAgent(
   const requestInstructions =
     typeof req.body?.instructions === 'string' ? req.body.instructions.trim() : '';
   const appId = req.body?.appId ?? req.body?.additionalModelRequestFields?.appId;
+  agent.tools = selectToolsForApp(agent.tools, appId);
   const appInstructions = await resolveResponseAppInstructionsForRequest(req, appId);
   const requestTaskInstructions = stripAppInstructions(requestInstructions, appInstructions);
 
