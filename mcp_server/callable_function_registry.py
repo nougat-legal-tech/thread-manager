@@ -1356,7 +1356,7 @@ MCP_FUNCTION_METADATA["map_inbox_review_thread"] = {
     "invocationGuidance": (
         "Use only an integrationId and providerThreadId returned by authenticated email integration/inbox review "
         "tools and a caseId selected by the user. Call without confirmation for a preview. "
-        "Confirm the exact thread-to-case mapping before passing CONFIRM MAP EMAIL THREAD."
+        "Confirm the exact thread-to-case mapping. ChatProxy supplies confirm=true only after the user approves."
     ),
 }
 
