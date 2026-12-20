@@ -2236,8 +2236,8 @@ async def retrieve_inbox_review_items(
         "Preview or map a specific reviewed email thread to a case using the authenticated user's connected "
         "email integration. Choose integrationId, providerThreadId, and caseId only from existing connected "
         "integration and inbox-review results. First call without confirmation for a read-only preview; after "
-        "the user explicitly approves that exact thread and case, call again with confirmation="
-        "'CONFIRM MAP EMAIL THREAD'."
+        "the user explicitly approves that exact thread and case, call again with confirm=true. "
+        "The calling harness must supply trusted approval for the confirmed call."
     ),
 )
 async def map_inbox_review_thread(

@@ -219,9 +219,10 @@ describe('ensure-juristai-agent-action (infra-as-code guard)', () => {
     expect(result.functionCount).toBe(EXPECTED_TOOL_COUNT);
 
     const agent = await Agent.findOne({ id: AGENT_ID }).lean();
-    expect(agent.tools).toHaveLength(EXPECTED_TOOL_COUNT + 2);
+    expect(agent.tools).toHaveLength(EXPECTED_TOOL_COUNT + 3);
     expect(agent.tools).toContain(MEETING_TOOL_KEY);
     expect(agent.tools).toContain(CASE_ROSTER_TOOL_KEY);
+    expect(agent.tools).toContain('retrieve_judge_context_mcp_juristai-django');
     expect(agent.actions).toHaveLength(1);
     expect(agent.actions[0]).toContain(result.action_id);
 
@@ -240,9 +241,10 @@ describe('ensure-juristai-agent-action (infra-as-code guard)', () => {
     expect(second.reusedExistingAction).toBe(true);
 
     const agent = await Agent.findOne({ id: AGENT_ID }).lean();
-    expect(agent.tools).toHaveLength(EXPECTED_TOOL_COUNT + 2);
+    expect(agent.tools).toHaveLength(EXPECTED_TOOL_COUNT + 3);
     expect(agent.tools).toContain(MEETING_TOOL_KEY);
     expect(agent.tools).toContain(CASE_ROSTER_TOOL_KEY);
+    expect(agent.tools).toContain('retrieve_judge_context_mcp_juristai-django');
     expect(agent.actions).toHaveLength(1);
     expect(await Action.countDocuments({ agent_id: AGENT_ID })).toBe(1);
   });
@@ -278,9 +280,10 @@ describe('ensure-juristai-agent-action (infra-as-code guard)', () => {
     expect(healed.action_id).toBe(first.action_id);
 
     const agent = await Agent.findOne({ id: AGENT_ID }).lean();
-    expect(agent.tools).toHaveLength(EXPECTED_TOOL_COUNT + 2);
+    expect(agent.tools).toHaveLength(EXPECTED_TOOL_COUNT + 3);
     expect(agent.tools).toContain(MEETING_TOOL_KEY);
     expect(agent.tools).toContain(CASE_ROSTER_TOOL_KEY);
+    expect(agent.tools).toContain('retrieve_judge_context_mcp_juristai-django');
     expect(await Action.countDocuments({ agent_id: AGENT_ID })).toBe(1);
   });
 

@@ -1,6 +1,13 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { buildAgentTools } = require('./agent-tools');
+const { buildAgentTools, withRosterInstruction } = require('./agent-tools');
+
+test('roster guidance preserves existing instructions and is idempotent', () => {
+  const instructions = withRosterInstruction('Existing guidance');
+  assert.ok(instructions.startsWith('Existing guidance'));
+  assert.ok(instructions.includes('call retrieve_case_individuals'));
+  assert.equal(withRosterInstruction(instructions), instructions);
+});
 
 test('agent tool attachment binds the case roster MCP tool and is idempotent', () => {
   const options = {

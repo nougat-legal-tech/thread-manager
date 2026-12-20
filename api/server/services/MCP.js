@@ -718,6 +718,8 @@ function createOAuthCallback({ runStepEmitter, runStepDeltaEmitter }) {
   };
 }
 
+const CASE_PINNED_MCP_TOOLS = new Set(['retrieve_case_individuals', 'retrieve_judge_context']);
+
 function resolveToolCallUserId({ effectiveUser, capturedUser, invocationUserId, serverConfig }) {
   const identityBoundCredential =
     serverConfig?.obo != null || isDirectOpenIDBearerRecoveryEnabled(serverConfig ?? {});
@@ -1321,7 +1323,7 @@ function createToolInstance({
        */
       const requestBody = config?.configurable?.requestBody ?? capturedRequestBody;
       let scopedToolArguments = toolArguments;
-      if (toolName === 'retrieve_case_individuals' && requestBody) {
+      if (CASE_PINNED_MCP_TOOLS.has(toolName) && requestBody) {
         const metadata = requestBody.metadata;
         const caseIdValue = metadata?.caseId ?? requestBody.caseId;
         const appIdValue = metadata?.appId ?? requestBody.appId;

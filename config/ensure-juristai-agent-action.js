@@ -10,11 +10,10 @@ const {
 
 require('module-alias')({ base: path.resolve(__dirname, '..', 'api') });
 const connect = require('./connect');
-const { buildAgentTools } = require('./agent-tools');
+const { buildAgentTools, withRosterInstruction } = require('./agent-tools');
 
 const CASE_ROSTER_TOOL = 'retrieve_case_individuals_mcp_juristai-django';
-const ROSTER_INSTRUCTION =
-  'For questions about people in the current case, including parties, counsel and judges, call retrieve_case_individuals for the active case before answering. Answer only from the returned roster. If retrieval fails or returns no people, state that you could not verify the roster. Never substitute names from memory or another matter.';
+const JUDGE_CONTEXT_TOOL = 'retrieve_judge_context_mcp_juristai-django';
 
 // `~/models` supplies database methods, but the standalone config process does
 // not run the server bootstrap that registers mongoose models. Register them
@@ -129,6 +128,7 @@ async function ensureJuristaiAgentAction({ dryRun = true, deps } = {}) {
     actionId: action_id,
     meetingToolKey: VIENNA_MEETING_TOOL,
     caseRosterToolKey: CASE_ROSTER_TOOL,
+    judgeContextToolKey: JUDGE_CONTEXT_TOOL,
   });
 
   const actionRef = `${encodedDomain}${actionDelimiter}${action_id}`;
@@ -136,9 +136,7 @@ async function ensureJuristaiAgentAction({ dryRun = true, deps } = {}) {
     .filter((ref) => ref.split(actionDelimiter)[1] !== action_id)
     .concat(actionRef);
   const currentInstructions = String(agent.instructions || '').trim();
-  const nextInstructions = currentInstructions.includes(ROSTER_INSTRUCTION)
-    ? currentInstructions
-    : [currentInstructions, ROSTER_INSTRUCTION].filter(Boolean).join('\n\n');
+  const nextInstructions = withRosterInstruction(currentInstructions);
 
   // Comparing tool *names* alone is not sufficient: two catalog builds can
   // share the exact same operationIds while differing in parameter schemas
