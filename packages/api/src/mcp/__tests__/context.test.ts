@@ -24,4 +24,20 @@ describe('resolveMCPServerContext', () => {
 
     expect(result.serverNames).toEqual(['Google_MCP_Workspace']);
   });
+
+  it('keeps configured server names when lazy initialization fails', async () => {
+    const ensureConfigServers = jest.fn().mockRejectedValue(new Error('temporary failure'));
+
+    const result = await resolveMCPServerContext({
+      mcpConfig: { 'Google MCP Workspace': {} } as never,
+      ensureConfigServers,
+    });
+
+    expect(result).toEqual({
+      configServers: {},
+      serverNames: ['Google_MCP_Workspace'],
+      rawServerNames: ['Google MCP Workspace'],
+    });
+    expect(ensureConfigServers).toHaveBeenCalledTimes(1);
+  });
 });

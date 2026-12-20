@@ -33,17 +33,9 @@ import {
 } from '~/storage/url';
 import { AVATAR_BASE_PATH, DEFAULT_BASE_PATH as defaultBasePath } from '~/storage/constants';
 import { sanitizeContentDispositionFilename } from '~/storage/validation';
+import { trimTrailingSlashes } from '~/utils/trailingSlashes';
 import { getCloudFrontConfig } from '~/cdn/cloudfront';
 import { s3Config } from '~/storage/s3/s3Config';
-
-/** Linear-time trailing-slash stripper. Avoids ReDoS surface of `\/+$`. */
-function stripTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value.charCodeAt(end - 1) === 47) {
-    end--;
-  }
-  return end === value.length ? value : value.slice(0, end);
-}
 
 /** Linear-time leading-slash stripper. Avoids ReDoS surface of `^\/+`. */
 function stripLeadingSlashes(value: string): string {
@@ -120,7 +112,7 @@ function buildCloudFrontUrl(s3Key: string): string {
   if (!config?.domain) {
     throw new Error('[buildCloudFrontUrl] CloudFront not initialized.');
   }
-  const cleanDomain = stripTrailingSlashes(config.domain);
+  const cleanDomain = trimTrailingSlashes(config.domain);
   return `${cleanDomain}/${encodeKeyPath(s3Key)}`;
 }
 

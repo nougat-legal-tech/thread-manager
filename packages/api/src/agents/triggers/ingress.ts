@@ -13,20 +13,13 @@ import type { AgentTriggerEnqueueOptions } from './delivery';
 import type { AgentTriggerService } from './service';
 import { AgentTriggerEnvelopeError, createAgentTriggerEnvelope } from './envelope';
 import { AgentTriggerServiceUnavailableError } from './service';
+import { trimTrailingSlashes } from '~/utils/trailingSlashes';
 import { AgentTriggerDeliveryError } from './delivery';
 
 const IDEMPOTENCY_HEADER = 'idempotency-key';
 const MAX_IDEMPOTENCY_KEY_LENGTH = 256;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._~:/+=-]+$/;
 const DELIVERY_KEY_PATTERN = /^trigger_[a-f0-9]{64}$/;
-
-function trimTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === '/') {
-    end -= 1;
-  }
-  return value.slice(0, end);
-}
 
 interface AgentTriggerIngressRequest extends Request {
   apiKeyId?: { toString(): string } | string;

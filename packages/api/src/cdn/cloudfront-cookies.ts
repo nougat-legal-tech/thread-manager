@@ -2,20 +2,12 @@ import { logger } from '@librechat/data-schemas';
 import { getSignedCookies } from '@aws-sdk/cloudfront-signer';
 import type { NextFunction, Response } from 'express';
 import { INLINE_AVATAR_PATH_PREFIX, INLINE_IMAGE_PATH_PREFIX } from '~/storage/constants';
+import { trimTrailingSlashes } from '~/utils/trailingSlashes';
 import { assertPathSegment } from '~/storage/validation';
 import { getCloudFrontConfig } from './cloudfront';
 import { s3Config } from '~/storage/s3/s3Config';
 
 const DEFAULT_COOKIE_EXPIRY = 1800;
-
-/** Linear-time trailing-slash stripper. Avoids ReDoS surface of `\/+$`. */
-function stripTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value.charCodeAt(end - 1) === 47) {
-    end--;
-  }
-  return end === value.length ? value : value.slice(0, end);
-}
 
 const REQUIRED_CF_COOKIES = [
   'CloudFront-Policy',
@@ -451,7 +443,7 @@ export function setCloudFrontCookies(
     const expiresAtMs = expiresAtEpoch * 1000;
     const expiresAt = new Date(expiresAtMs);
 
-    const cleanDomain = stripTrailingSlashes(config.domain);
+    const cleanDomain = trimTrailingSlashes(config.domain);
     const includeRegionInPath = config.includeRegionInPath ?? false;
     const effectiveScope = getEffectiveCloudFrontScope(scope, includeRegionInPath);
     const policyScopes = getPolicyScopes(cleanDomain, effectiveScope, includeRegionInPath);

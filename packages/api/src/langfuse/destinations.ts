@@ -20,6 +20,7 @@ import {
   hasAmbiguousLangfuseOrigins,
   resolveLangfuseTenantDestination,
 } from './tenantDestinations';
+import { trimTrailingSlashes } from '~/utils/trailingSlashes';
 import { mergeHeaders } from '~/utils/headers';
 import { normalizeString } from '~/utils/text';
 import { traceIdForMessage } from './trace';
@@ -81,14 +82,6 @@ export function getLangfuseDestinationId(baseUrl: string, projectId: string): st
   return createHash('sha256')
     .update(`${trimTrailingSlashes(baseUrl)}\n${projectId}`)
     .digest('hex');
-}
-
-function trimTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === '/') {
-    end -= 1;
-  }
-  return value.slice(0, end);
 }
 
 function getCentralEnvBaseUrl(): string {

@@ -22,21 +22,11 @@ import {
 } from '~/utils';
 import { getModelCacheTokenConfigKey, isScopedTokenConfigKey } from '~/endpoints/keys';
 import { createSSRFSafeAgents, validateEndpointURL } from '~/auth';
+import { trimTrailingSlashes } from '~/utils/trailingSlashes';
 import { standardCache, tokenConfigCache } from '~/cache';
 
 type SSRFSafeAgents = ReturnType<typeof createSSRFSafeAgents>;
 
-/**
- * Linear-time trailing-slash stripper.
- * Avoids the ReDoS surface of `.replace(/\/+$/, '')` when fed untrusted input.
- */
-function stripTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value.charCodeAt(end - 1) === 47) {
-    end--;
-  }
-  return end === value.length ? value : value.slice(0, end);
-}
 export interface FetchModelsParams {
   /** User ID for API requests */
   user?: string;
@@ -290,7 +280,7 @@ export async function fetchModels({
       options.headers['OpenAI-Organization'] = process.env.OPENAI_ORGANIZATION;
     }
 
-    const url = new URL(`${stripTrailingSlashes(baseURL ?? '')}${azure ? '' : '/models'}`);
+    const url = new URL(`${trimTrailingSlashes(baseURL ?? '')}${azure ? '' : '/models'}`);
     if (user && userIdQuery) {
       url.searchParams.append('user', user);
     }

@@ -1,5 +1,6 @@
 import { AuthTypeEnum, validateAndParseOpenAPISpec } from 'librechat-data-provider';
 import type { ActionAuth, ActionMetadata } from 'librechat-data-provider';
+import { trimTrailingSlashes } from '~/utils/trailingSlashes';
 
 const authBoundaryFields: Array<keyof ActionAuth> = [
   'type',
@@ -59,14 +60,6 @@ function normalizeDomainTarget(value: string | undefined): string {
   } catch {
     return trimTrailingSlashes(value.trim().toLowerCase());
   }
-}
-
-function trimTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === '/') {
-    end -= 1;
-  }
-  return value.slice(0, end);
 }
 
 function getSpecServerTarget(rawSpec: string | undefined): string {
