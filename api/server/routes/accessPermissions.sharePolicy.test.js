@@ -4,12 +4,19 @@ jest.mock('~/models', () => ({
   getSkillById: jest.fn(),
 }));
 
-jest.mock('~/server/middleware', () => ({
-  requireJwtAuth: (req, _res, next) => next(),
-  checkBan: (_req, _res, next) => next(),
-  uaParser: (_req, _res, next) => next(),
-  canAccessResource: jest.fn(() => (_req, _res, next) => next()),
-}));
+jest.mock('~/server/middleware', () => {
+  const pass = (_req, _res, next) => next();
+  return {
+    requireJwtAuth: pass,
+    checkBan: pass,
+    uaParser: pass,
+    canAccessResource: jest.fn(() => pass),
+    createAccessLimiters: jest.fn(() => ({
+      accessIpLimiter: pass,
+      accessUserLimiter: pass,
+    })),
+  };
+});
 
 jest.mock('~/server/middleware/checkPeoplePickerAccess', () => ({
   checkPeoplePickerAccess: jest.fn((_req, _res, next) => next()),
