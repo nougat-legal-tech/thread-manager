@@ -223,6 +223,7 @@ describe('ensure-juristai-agent-action (infra-as-code guard)', () => {
     expect(agent.tools).toContain(MEETING_TOOL_KEY);
     expect(agent.tools).toContain(CASE_ROSTER_TOOL_KEY);
     expect(agent.tools).toContain('retrieve_judge_context_mcp_juristai-django');
+    expect(agent.instructions).toContain('call retrieve_judge_context');
     expect(agent.actions).toHaveLength(1);
     expect(agent.actions[0]).toContain(result.action_id);
 
@@ -245,6 +246,7 @@ describe('ensure-juristai-agent-action (infra-as-code guard)', () => {
     expect(agent.tools).toContain(MEETING_TOOL_KEY);
     expect(agent.tools).toContain(CASE_ROSTER_TOOL_KEY);
     expect(agent.tools).toContain('retrieve_judge_context_mcp_juristai-django');
+    expect(agent.instructions).toContain('call retrieve_judge_context');
     expect(agent.actions).toHaveLength(1);
     expect(await Action.countDocuments({ agent_id: AGENT_ID })).toBe(1);
   });
@@ -284,6 +286,7 @@ describe('ensure-juristai-agent-action (infra-as-code guard)', () => {
     expect(agent.tools).toContain(MEETING_TOOL_KEY);
     expect(agent.tools).toContain(CASE_ROSTER_TOOL_KEY);
     expect(agent.tools).toContain('retrieve_judge_context_mcp_juristai-django');
+    expect(agent.instructions).toContain('call retrieve_judge_context');
     expect(await Action.countDocuments({ agent_id: AGENT_ID })).toBe(1);
   });
 

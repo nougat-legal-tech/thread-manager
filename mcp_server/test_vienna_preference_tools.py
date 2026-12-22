@@ -88,6 +88,14 @@ def test_confirmed_set_is_saved_as_a_chat_choice(calls):
     ]
 
 
+def test_temporary_choice_previews_and_saves_expiration(calls):
+    kwargs = {"scope": "sub_harness", "sub_harness": "email_drafting", "expires_at": "2099-12-03T16:30:00Z"}
+    _run(server.manage_vienna_preference(object(), "set", "draft.mode", "off", **kwargs))
+    _run(server.manage_vienna_preference(object(), "set", "draft.mode", "off", user_confirmed=True, **kwargs))
+    assert [body["action"] for _, body in calls] == ["preview", "set"]
+    assert all(body["expiresAt"] == kwargs["expires_at"] for _, body in calls)
+
+
 def test_matter_scope_sends_the_matter(calls):
     _run(
         server.manage_vienna_preference(
@@ -152,6 +160,50 @@ def test_built_in_job_needs_a_yes_and_escapes_the_id(calls):
     assert calls == []
     _run(server.manage_vienna_default_job(object(), "a/b", "pause", user_confirmed=True))
     assert calls == [("/api/core/vienna/defaults/a%2Fb/pause", {})]
+
+
+def test_built_in_job_override_previews_then_saves_the_confirmed_revision(calls, monkeypatch):
+    async def fake_post(_ctx, path, body):
+        calls.append((path, dict(body)))
+        if path.endswith("/preview_override"):
+            return {"builtIn": {"revision": 7}, "outputOverrides": body["outputOverrides"]}
+        return {"ok": True}
+
+    monkeypatch.setattr(server, "_post", fake_post)
+    kwargs = {
+        "app_id": "2",
+        "output_overrides": {"draft.mode": "off"},
+        "expected_revision": 6,
+    }
+    preview = _run(
+        server.manage_vienna_default_job(object(), "builtin.nightly_email_drafts", "override", **kwargs)
+    )
+    assert preview["error"] == "confirmation_required"
+    assert preview["preview"]["outputOverrides"] == {"draft.mode": "off"}
+    assert calls == [
+        (
+            "/api/core/vienna/defaults/builtin.nightly_email_drafts/preview_override",
+            {"appId": "2", "outputOverrides": {"draft.mode": "off"}, "expectedRevision": 6},
+        )
+    ]
+
+    calls.clear()
+    saved = _run(
+        server.manage_vienna_default_job(
+            object(), "builtin.nightly_email_drafts", "override", user_confirmed=True, **kwargs
+        )
+    )
+    assert saved == {"ok": True}
+    assert calls == [
+        (
+            "/api/core/vienna/defaults/builtin.nightly_email_drafts/preview_override",
+            {"appId": "2", "outputOverrides": {"draft.mode": "off"}, "expectedRevision": 6},
+        ),
+        (
+            "/api/core/vienna/defaults/builtin.nightly_email_drafts/override",
+            {"appId": "2", "outputOverrides": {"draft.mode": "off"}, "expectedRevision": 7},
+        ),
+    ]
 
 
 def test_a_global_grant_is_refused(calls):

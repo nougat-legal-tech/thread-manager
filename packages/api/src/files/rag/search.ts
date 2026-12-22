@@ -85,7 +85,7 @@ export async function executeFileSearchQuery({
       return body;
     }
     body.entity_id = entity_id;
-    logger.debug(`[${Tools.file_search}] RAG API /query body`, body);
+    logger.debug(`[${Tools.file_search}] RAG API /query using agent scope`);
     return body;
   };
 
@@ -99,9 +99,13 @@ export async function executeFileSearchQuery({
       })
       .then((result) => ({ data: result.data, file_id: file.file_id }))
       .catch((error) => {
+        const status =
+          typeof error?.response?.status === 'number' ? error.response.status : undefined;
         logAxiosError({
           message: 'Error encountered in `file_search` while querying file',
-          error,
+          error: new Error(
+            status == null ? 'RAG request failed' : `RAG request failed (${status})`,
+          ),
         });
         return null;
       }),

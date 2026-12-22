@@ -1,12 +1,11 @@
-const assert = require('node:assert/strict');
-const { test } = require('node:test');
 const { buildAgentTools, withRosterInstruction } = require('./agent-tools');
 
 test('roster guidance preserves existing instructions and is idempotent', () => {
   const instructions = withRosterInstruction('Existing guidance');
-  assert.ok(instructions.startsWith('Existing guidance'));
-  assert.ok(instructions.includes('call retrieve_case_individuals'));
-  assert.equal(withRosterInstruction(instructions), instructions);
+  expect(instructions.startsWith('Existing guidance')).toBe(true);
+  expect(instructions).toContain('call retrieve_case_individuals');
+  expect(instructions).toContain('call retrieve_judge_context');
+  expect(withRosterInstruction(instructions)).toBe(instructions);
 });
 
 test('agent tool attachment binds the case roster MCP tool and is idempotent', () => {
@@ -23,16 +22,18 @@ test('agent tool attachment binds the case roster MCP tool and is idempotent', (
     actionId: 'old-action-id',
     meetingToolKey: 'join_meeting_mcp_juristai-django',
     caseRosterToolKey: 'retrieve_case_individuals_mcp_juristai-django',
+    judgeContextToolKey: 'retrieve_judge_context_mcp_juristai-django',
   };
   const firstBinding = buildAgentTools(options);
   const secondBinding = buildAgentTools({ ...options, existingTools: firstBinding });
 
-  assert.deepEqual(firstBinding, [
+  expect(firstBinding).toEqual([
     'execute_code',
     'search_case_mcp_existing-server',
     ...options.actionTools,
     options.meetingToolKey,
     options.caseRosterToolKey,
+    options.judgeContextToolKey,
   ]);
-  assert.deepEqual(secondBinding, firstBinding);
+  expect(secondBinding).toEqual(firstBinding);
 });

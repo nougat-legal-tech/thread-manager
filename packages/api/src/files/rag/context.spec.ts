@@ -75,13 +75,14 @@ describe('legacy RAG context', () => {
 
   it('preserves failed-request behavior for a nonblank query', async () => {
     const { handlers, httpClient, logAxiosError } = setup('question');
-    const failure = new Error('backend unavailable');
+    const failure = new Error('confidential question');
     httpClient.post.mockRejectedValueOnce(failure);
     await handlers?.processFile(files[0]);
     await expect(handlers?.createContext()).rejects.toBe(failure);
     expect(logAxiosError).toHaveBeenCalledWith({
       message: 'Error creating context',
-      error: failure,
+      error: expect.objectContaining({ message: 'RAG request failed' }),
     });
+    expect(JSON.stringify(logAxiosError.mock.calls)).not.toContain('confidential question');
   });
 });

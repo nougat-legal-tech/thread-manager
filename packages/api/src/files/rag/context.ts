@@ -99,8 +99,11 @@ export function createRagContextHandlers({
         queryPromises.push(promise);
         processedFiles.push(file);
         processedIds.add(file.file_id);
-      } catch (error) {
-        logAxiosError({ message: `Error processing file ${file.filename}`, error });
+      } catch (_error) {
+        logAxiosError({
+          message: 'Error processing RAG file',
+          error: new Error('RAG request failed'),
+        });
       }
     }
   };
@@ -195,7 +198,7 @@ export function createRagContextHandlers({
 
       return prompt;
     } catch (error) {
-      logAxiosError({ message: 'Error creating context', error });
+      logAxiosError({ message: 'Error creating context', error: new Error('RAG request failed') });
       throw error;
     }
   };

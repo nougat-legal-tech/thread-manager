@@ -2,6 +2,7 @@ import { executeFileSearchQuery } from './search';
 
 describe('executeFileSearchQuery', () => {
   it('returns safe retry guidance when every RAG request fails', async () => {
+    const logAxiosError = jest.fn();
     const result = await executeFileSearchQuery({
       query: 'confidential legal question',
       userId: 'user-1',
@@ -13,7 +14,7 @@ describe('executeFileSearchQuery', () => {
       },
       generateShortLivedToken: jest.fn().mockReturnValue('short-lived-token'),
       generateRagScopedToken: jest.fn().mockReturnValue('scoped-token'),
-      logAxiosError: jest.fn(),
+      logAxiosError,
       selectFileCitationSources: jest.fn().mockReturnValue([]),
       logger: { debug: jest.fn() },
     });
@@ -24,6 +25,7 @@ describe('executeFileSearchQuery', () => {
     ]);
     expect(JSON.stringify(result)).not.toContain('credit_balance_exhausted');
     expect(JSON.stringify(result)).not.toContain('confidential legal question');
+    expect(logAxiosError.mock.calls[0][0].error.message).toBe('RAG request failed');
   });
 
   it('warns the model when results omit files whose retrieval failed', async () => {
@@ -65,6 +67,7 @@ describe('executeFileSearchQuery', () => {
 
   it('binds agent namespace queries to a signed RAG entity token', async () => {
     const post = jest.fn().mockResolvedValue({ data: [] });
+    const debug = jest.fn();
     const generateRagScopedToken = jest.fn().mockReturnValue('agent-scoped-token');
     await executeFileSearchQuery({
       query: 'matter',
@@ -78,11 +81,13 @@ describe('executeFileSearchQuery', () => {
       generateRagScopedToken,
       logAxiosError: jest.fn(),
       selectFileCitationSources: jest.fn().mockReturnValue([]),
-      logger: { debug: jest.fn() },
+      logger: { debug },
     });
 
     expect(generateRagScopedToken).toHaveBeenCalledWith('user-1', 'agent-1');
     expect(post.mock.calls[0][1]).toMatchObject({ entity_id: 'agent-1' });
     expect(post.mock.calls[0][2].headers.Authorization).toBe('Bearer agent-scoped-token');
+    expect(JSON.stringify(debug.mock.calls)).not.toContain('matter');
+    expect(JSON.stringify(debug.mock.calls)).not.toContain('file-1');
   });
 });

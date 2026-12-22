@@ -1343,6 +1343,79 @@ MCP_FUNCTION_METADATA["retrieve_inbox_review_items"] = {
     "metadataStatus": "shared_authenticated_mcp",
     "invocationGuidance": "Use for the manual review queue only. Use search_email_messages for general mailbox searches.",
 }
+MCP_FUNCTION_METADATA["delete_ingested_email"] = {
+    "operationIds": ["delete-ingested-email"],
+    "surfaces": ["chat_proxy", "chat_run", "mcp"],
+    "mappingQuality": "exact",
+    "mutatesState": True,
+    "requiresExplicitConfirmation": True,
+    "trustedScopeBindings": {"app_id": "appId"},
+    "requiredInputs": ["appId"],
+    "functionMapArgumentBindings": {
+        "appId": "app_id",
+        "integrationId": "integration_id",
+        "providerMessageId": "provider_message_id",
+        "internetMessageId": "internet_message_id",
+        "authoritativeSourceRef": "authoritative_source_ref",
+    },
+    "mcpCallable": True,
+    "metadataStatus": "shared_authenticated_mcp",
+    "invocationGuidance": (
+        "Use only an exact email target from the authenticated conversation or mailbox. First show the read-only "
+        "preview and name the subject, sender, and received time. Confirm the specific preview with the user before "
+        "deleting the message, attachments, and case indexes and writing the re-ingestion tombstone."
+    ),
+}
+
+MCP_FUNCTION_METADATA["delete_ingested_email"] = {
+    "operationIds": ["delete-ingested-email"],
+    "surfaces": ["chat_proxy", "intent_handler", "mcp"],
+    "mappingQuality": "exact",
+    "appIds": ["1", "2", "3", "4", "5"],
+    "mutatesState": True,
+    "requiresExplicitConfirmation": True,
+    "trustedScopeBindings": {"app_id": "appId"},
+    "requiredInputs": ["appId"],
+    "functionMapArgumentBindings": {
+        "appId": "app_id",
+        "integrationId": "integration_id",
+        "providerMessageId": "provider_message_id",
+        "internetMessageId": "internet_message_id",
+        "authoritativeSourceRef": "authoritative_source_ref",
+        "confirm": "confirm",
+    },
+    "mcpCallable": True,
+    "metadataStatus": "shared_authenticated_mcp",
+    "invocationGuidance": "Preview the exact target first; only delete after trusted explicit approval of that preview.",
+}
+
+
+MCP_FUNCTION_METADATA["restore_inbox_review_thread"] = {
+    "operationIds": ["restore-inbox-review-thread"],
+    "surfaces": ["chat_proxy", "intent_handler", "mcp"],
+    "mappingQuality": "exact",
+    "appIds": ["1", "2", "3", "4", "5"],
+    "requiresCaseId": True,
+    "mutatesState": True,
+    "requiresExplicitConfirmation": False,
+    "trustedScopeBindings": {"app_id": "appId", "case_id": "caseId"},
+    "requiredInputs": ["caseId", "appId", "integrationId", "providerThreadId"],
+    "functionMapArgumentBindings": {
+        "caseId": "case_id",
+        "appId": "app_id",
+        "integrationId": "integration_id",
+        "providerThreadId": "provider_thread_id",
+    },
+    "mcpCallable": True,
+    "metadataStatus": "shared_authenticated_mcp",
+    "invocationGuidance": (
+        "Restore only the exact integration/thread the user selected. Django checks that the authenticated user "
+        "owns the connected integration, can access the case, and that each row was soft-deleted for that same "
+        "case within 24 hours. The existing case mapping is not changed."
+    ),
+}
+
+
 MCP_FUNCTION_METADATA["map_inbox_review_thread"] = {
     "operationIds": ["map-inbox-review-thread"],
     "surfaces": ["chat_proxy", "chat_run", "mcp"],
