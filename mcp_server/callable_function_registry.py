@@ -1596,7 +1596,10 @@ MCP_FUNCTION_METADATA["propose_automation"] = {
         "times, who receives it) and ask the user to confirm. Never claim it is scheduled until "
         "manage_automation(action=confirm) returns status active. Default action_policy is read_only. Use "
         "task_execution only when the user explicitly requests personal scheduled task work; team and firm "
-        "task execution is unsupported. Not for meeting booking or availability."
+        "task execution is unsupported. Set family and target_case_id when applicable so the server can identify "
+        "existing work. Explain builtin and closed_by_user overlaps before asking for confirmation. If refused "
+        "with routine_already_exists, show the existing automation and offer to change or resume it. "
+        "Not for meeting booking or availability."
     ),
 }
 MCP_FUNCTION_METADATA["list_automations"] = {
