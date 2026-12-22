@@ -36,3 +36,32 @@ export function bedrockOpenAIProfile(model: unknown): string | undefined {
   const baseProfile = base ? `us.openai.${base}` : undefined;
   return baseProfile && BEDROCK_OPENAI_PROFILES.has(baseProfile) ? baseProfile : undefined;
 }
+
+export interface ServedByFallback {
+  agentProvider: string;
+  servedProvider: string;
+  servedModel?: string;
+}
+
+/**
+ * Identifies a model call a fallback provider served instead of the agent's own,
+ * so the outage is visible in logs. The SDK reports neither the primary error
+ * nor the switch, and a fallback runs without the agent's system prompt.
+ */
+export function servedByFallback(
+  agentProvider: unknown,
+  invokedProvider: unknown,
+  invokedModel?: unknown,
+): ServedByFallback | undefined {
+  if (typeof agentProvider !== 'string' || typeof invokedProvider !== 'string') {
+    return undefined;
+  }
+  if (!agentProvider || !invokedProvider || agentProvider === invokedProvider) {
+    return undefined;
+  }
+  return {
+    agentProvider,
+    servedProvider: invokedProvider,
+    ...(typeof invokedModel === 'string' && invokedModel ? { servedModel: invokedModel } : {}),
+  };
+}

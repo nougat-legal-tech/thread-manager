@@ -48,6 +48,7 @@ export * from './openai';
 export * from './transactions';
 export * from './traversal';
 export * from './usage';
+export * from './fallback';
 export * from './resources';
 export * from './responses';
 export * from './skills';

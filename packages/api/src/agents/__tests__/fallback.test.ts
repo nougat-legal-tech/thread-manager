@@ -1,4 +1,4 @@
-import { bedrockOpenAIProfile } from '../fallback';
+import { bedrockOpenAIProfile, servedByFallback } from '../fallback';
 
 describe('bedrockOpenAIProfile', () => {
   it.each([
@@ -19,4 +19,20 @@ describe('bedrockOpenAIProfile', () => {
       expect(bedrockOpenAIProfile(model)).toBeUndefined();
     },
   );
+});
+
+describe('servedByFallback', () => {
+  it('reports a call another provider served', () => {
+    expect(servedByFallback('openAI', 'bedrock', 'amazon.nova-pro-v1:0')).toEqual({
+      agentProvider: 'openAI',
+      servedProvider: 'bedrock',
+      servedModel: 'amazon.nova-pro-v1:0',
+    });
+  });
+
+  it('reports nothing when the agent provider served or the SDK gave no provider', () => {
+    expect(servedByFallback('openAI', 'openAI', 'gpt-4.1')).toBeUndefined();
+    expect(servedByFallback('openAI', undefined)).toBeUndefined();
+    expect(servedByFallback(undefined, 'bedrock')).toBeUndefined();
+  });
 });
