@@ -7374,7 +7374,16 @@ _AUTOMATION_CONFIRMED_ACTIONS = frozenset({"confirm", "approve", "delete", "requ
         "Set research_citation_format when the user requests source citations or titles with citations. "
         "If the API says matter file research is unavailable, ask before switching to public sources only. "
         "When the user ties the research to a pending motion in one chosen matter, set research_motion to a short "
-        "name for it (such as 'motion to dismiss'); each run then skips once the docket shows it was decided."
+        "name for it (such as 'motion to dismiss'); each run then skips once the docket shows it was decided. "
+        "Set family to what the job is for, so the server can tell whether it already exists: deadlines_brief, "
+        "docket_changes, case_state, inbox_summary, meeting_prep, signature_status, billing_summary, "
+        "compliance_deadlines, matter_watch (keep an eye on one matter for one stated thing), or custom when "
+        "none fits. Set target_case_id when the job is about one matter. The result carries overlaps. "
+        "type builtin: Vienna already does this unasked; say so and ask whether they want their own as well. "
+        "type closed_by_user: they stopped this before; say when and ask before going on. "
+        "type open: something already covers it; name it. If the call is refused with routine_already_exists, "
+        "do not retry: show the user the existing automation (existingAutomationId) and offer to change, "
+        "resume or pause that one."
     )
 )
 async def propose_automation(
@@ -7397,6 +7406,8 @@ async def propose_automation(
     include_matter_files: bool = False,
     research_motion: str | None = None,
     research_citation_format: Literal["bluebook", "inline"] | None = None,
+    family: str | None = None,
+    target_case_id: str | None = None,
 ) -> dict:
     """Save an automation proposal; the user must confirm before it runs."""
     spec = {"reportId": report_id} if kind == "report" else {"prompt": prompt}
@@ -7429,6 +7440,8 @@ async def propose_automation(
         "timezone": time_zone,
         "delivery": {"channels": delivery_channels} if delivery_channels else None,
         "actionPolicy": action_policy,
+        "family": family,
+        "target": {"caseId": target_case_id} if target_case_id else None,
         "via": via or "chat",
         # Lets the confirm card appear in the conversation that proposed it.
         "proposedIn": {"conversationId": _conversation_id(ctx)} if _conversation_id(ctx) else None,

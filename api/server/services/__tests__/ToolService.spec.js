@@ -3969,7 +3969,7 @@ describe('ToolService - Action Capability Gating', () => {
 
       expect(JSON.parse(result.tool_outputs[0].output)).toEqual({
         type: 'CAPABILITY_DENIED',
-        message: 'This operation is not available for the current JuristAI run.',
+        message: 'This operation is not available for the current Vienna run.',
         operationId: 'echoMessage',
       });
       expect(mockLoadActionSets).not.toHaveBeenCalled();

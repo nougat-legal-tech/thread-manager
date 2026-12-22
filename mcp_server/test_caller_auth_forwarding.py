@@ -295,6 +295,30 @@ def test_mcp_client_forwards_bearer_token_to_django():
     assert client.headers["Authorization"] == "Bearer signed-user-token"
 
 
+def test_vienna_preferences_use_the_current_caller_across_conversations(monkeypatch):
+    tokens = []
+    calls = []
+    monkeypatch.setattr(server, "_client", lambda token: tokens.append(token) or _Client(calls))
+
+    def context(token):
+        return SimpleNamespace(request_context=SimpleNamespace(
+            request=SimpleNamespace(headers={"authorization": f"Bearer {token}"})
+        ))
+
+    _run_mock_async(server.manage_vienna_preference(
+        context("user-a"), "set", "draft.mode", "off", app_id="2", user_confirmed=True,
+    ))
+    _run_mock_async(server.get_vienna_preferences(context("user-a"), app_id="2"))
+    _run_mock_async(server.get_vienna_preferences(context("user-b"), app_id="2"))
+
+    assert tokens == ["Bearer user-a"] * 3 + ["Bearer user-b"] * 2
+    assert calls[0][0:2] == ("POST", "/api/core/vienna/preferences")
+    assert json.loads(calls[0][2]["content"])["value"] == "off"
+    assert [call[0:2] for call in calls[1:]] == [
+        ("GET", "/api/core/vienna/preferences"), ("GET", "/api/core/vienna/harnesses"),
+    ] * 2
+
+
 def test_send_whatsapp_message_requires_confirmation_without_dispatch(monkeypatch):
     calls = []
     monkeypatch.setattr(server, "_client", lambda _token: calls.append("client") or _Client([]))

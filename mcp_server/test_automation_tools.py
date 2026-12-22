@@ -308,3 +308,27 @@ def test_no_or_unusable_conversation_header_sends_no_conversation(calls, headers
     _run(server.propose_automation(_ctx_with_headers(headers), name="Brief", cadence=WEEKLY, prompt="S.", time_zone="UTC"))
 
     assert "proposedIn" not in calls[0][2]
+
+
+def test_a_draft_says_what_the_job_is_for_so_the_server_can_spot_a_duplicate(calls):
+    _run(
+        server.propose_automation(
+            object(),
+            name="Watch Smith for the ruling",
+            cadence=WEEKLY,
+            prompt="Check whether the court has ruled on the Smith motion.",
+            family="matter_watch",
+            target_case_id="case-smith",
+        )
+    )
+
+    body = calls[0][2]
+    assert body["family"] == "matter_watch"
+    assert body["target"] == {"caseId": "case-smith"}
+
+
+def test_a_draft_with_no_family_or_matter_sends_neither(calls):
+    _run(server.propose_automation(object(), name="Brief", cadence=WEEKLY, prompt="Summarise my week."))
+
+    assert "family" not in calls[0][2]
+    assert "target" not in calls[0][2]
