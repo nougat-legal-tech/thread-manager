@@ -550,6 +550,24 @@ describe('Message Operations', () => {
       ).toBe(true);
     });
 
+    it("does not overwrite another user's message that has the same messageId", async () => {
+      const conversationId = uuidv4();
+      await bulkSaveMessages([
+        { user: 'victim', messageId: 'bulk-shared-id', conversationId, text: 'original' },
+      ]);
+      await bulkSaveMessages([
+        { user: 'importer', messageId: 'bulk-shared-id', conversationId, text: 'imported' },
+      ]);
+
+      const victim = await Message.findOne({ messageId: 'bulk-shared-id', user: 'victim' }).lean();
+      const importer = await Message.findOne({
+        messageId: 'bulk-shared-id',
+        user: 'importer',
+      }).lean();
+      expect(victim?.text).toBe('original');
+      expect(importer?.text).toBe('imported');
+    });
+
     it('caps exact field provenance without promoting model output to whole-message provenance', async () => {
       const conversationId = uuidv4();
       await bulkSaveMessages([
