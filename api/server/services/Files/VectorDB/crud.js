@@ -8,6 +8,7 @@ const {
   generateShortLivedToken,
   generateRagScopedToken,
 } = require('@librechat/api');
+const { getFiles } = require('~/models');
 
 /**
  * Deletes a file from the vector database. This function takes a file object, constructs the full path, and
@@ -25,29 +26,42 @@ const deleteVectors = async (req, file) => {
   if (!file.embedded || !process.env.RAG_API_URL) {
     return;
   }
-  try {
-    const jwtToken = generateShortLivedToken(req.user.id);
-
-    return await axios.delete(`${process.env.RAG_API_URL}/documents`, {
-      headers: {
-        Authorization: `Bearer ${jwtToken}`,
-        'Content-Type': 'application/json',
-        accept: 'application/json',
-      },
-      data: [file.file_id],
-    });
-  } catch (error) {
-    logAxiosError({
-      error,
-      message: 'Error deleting vectors',
-    });
-    if (
-      error.response &&
-      error.response.status !== 404 &&
-      (error.response.status < 200 || error.response.status >= 300)
-    ) {
-      logger.warn('Error deleting vectors, file will not be deleted');
-      throw new Error(error.message || 'An error occurred during file deletion.');
+  /* Vectors live under each namespace that embedded them: the user's own, and each
+   * agent's entity id. A user token reaches only the first, and RAG answers 404 for the
+   * rest, so without a token scoped to each agent its copy outlived the file. The list
+   * comes from the stored record, never from the request body. */
+  const userId = req.user.id.toString();
+  const [stored] = await getFiles({ file_id: file.file_id });
+  const entityIds = [
+    ...new Set((stored?.metadata?.embeddedEntities ?? []).map((id) => String(id))),
+  ].filter((id) => id && id !== userId);
+  const tokens = [
+    generateShortLivedToken(userId),
+    ...entityIds.map((entityId) => generateRagScopedToken(userId, entityId)),
+  ];
+  for (const jwtToken of tokens) {
+    try {
+      await axios.delete(`${process.env.RAG_API_URL}/documents`, {
+        headers: {
+          Authorization: `Bearer ${jwtToken}`,
+          'Content-Type': 'application/json',
+          accept: 'application/json',
+        },
+        data: [file.file_id],
+      });
+    } catch (error) {
+      logAxiosError({
+        error,
+        message: 'Error deleting vectors',
+      });
+      if (
+        error.response &&
+        error.response.status !== 404 &&
+        (error.response.status < 200 || error.response.status >= 300)
+      ) {
+        logger.warn('Error deleting vectors, file will not be deleted');
+        throw new Error(error.message || 'An error occurred during file deletion.');
+      }
     }
   }
 };
