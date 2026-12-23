@@ -49,6 +49,21 @@ describe('deleteVectors', () => {
     expect(tokensUsed()).toEqual(['Bearer user:user-1']);
   });
 
+  it('adds the agent a checked delete is made from, for records without namespaces', async () => {
+    getFiles.mockResolvedValue([{ file_id: 'f1', metadata: {} }]);
+    await deleteVectors(
+      { ...req, body: { agent_id: 'agent_c', tool_resource: 'file_search' } },
+      { file_id: 'f1', embedded: true },
+    );
+    expect(tokensUsed()).toEqual(['Bearer user:user-1', 'Bearer entity:user-1:agent_c']);
+  });
+
+  it('does not add an agent named without a tool resource, which the route does not check', async () => {
+    getFiles.mockResolvedValue([{ file_id: 'f1', metadata: {} }]);
+    await deleteVectors({ ...req, body: { agent_id: 'agent_c' } }, { file_id: 'f1', embedded: true });
+    expect(tokensUsed()).toEqual(['Bearer user:user-1']);
+  });
+
   it('treats a namespace without the file as done and keeps going', async () => {
     getFiles.mockResolvedValue([{ file_id: 'f1', metadata: { embeddedEntities: ['agent_a'] } }]);
     axios.delete

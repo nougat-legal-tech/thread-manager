@@ -29,11 +29,18 @@ const deleteVectors = async (req, file) => {
   /* Vectors live under each namespace that embedded them: the user's own, and each
    * agent's entity id. A user token reaches only the first, and RAG answers 404 for the
    * rest, so without a token scoped to each agent its copy outlived the file. The list
-   * comes from the stored record, never from the request body. */
+   * comes from the stored record, never from the request body. Records from before
+   * namespaces were tracked list none, so the agent a delete is made from is added too,
+   * but only when the route checked edit access to it (agent_id with tool_resource). */
   const userId = req.user.id.toString();
   const [stored] = await getFiles({ file_id: file.file_id });
+  const checkedAgentId =
+    req.body?.agent_id && req.body?.tool_resource ? String(req.body.agent_id) : null;
   const entityIds = [
-    ...new Set((stored?.metadata?.embeddedEntities ?? []).map((id) => String(id))),
+    ...new Set([
+      ...(stored?.metadata?.embeddedEntities ?? []).map((id) => String(id)),
+      ...(checkedAgentId ? [checkedAgentId] : []),
+    ]),
   ].filter((id) => id && id !== userId);
   const tokens = [
     generateShortLivedToken(userId),
