@@ -131,9 +131,8 @@ const acceptTermsController = async (req, res) => {
  * their records, which list where their vectors live, so a later cleanup can finish.
  */
 const deleteUserFiles = async (req) => {
-  let userFiles = [];
   try {
-    userFiles = await db.getFiles({ user: req.user.id });
+    const userFiles = await db.getFiles({ user: req.user.id });
     const result = await processDeleteRequest({
       req,
       files: userFiles,
@@ -141,7 +140,8 @@ const deleteUserFiles = async (req) => {
     return result?.failedFileIds ?? [];
   } catch (error) {
     logger.error('[deleteUserFiles]', error);
-    return userFiles.map((file) => file.file_id);
+    /* What was deleted is unknown, so every remaining record is kept. */
+    return null;
   }
 };
 
@@ -516,15 +516,20 @@ const deleteUserController = async (req, res) => {
     await db.deletePresets(user.id);
     await deleteUserPluginAuth(user.id, null, true);
     await deleteAllSharedLinksWithCleanup(user.id);
-    const keptFileIds = new Set(await deleteUserFiles(req));
+    const failedFileIds = await deleteUserFiles(req);
+    const remaining = await db.getFiles({ user: user.id }, null, { file_id: 1 });
+    const keptFileIds = new Set(
+      failedFileIds === null ? remaining.map((file) => file.file_id) : failedFileIds,
+    );
     if (keptFileIds.size === 0) {
       await db.deleteFiles(null, user.id);
     } else {
       logger.warn(`[deleteUserController] Keeping ${keptFileIds.size} file record(s) for cleanup`);
-      const remaining = await db.getFiles({ user: user.id }, null, { file_id: 1 });
       await db.deleteFiles(
         remaining.map((file) => file.file_id).filter((fileId) => !keptFileIds.has(fileId)),
       );
+      /* A kept record must not stay searchable through other users' agents. */
+      await db.removeAgentResourceFilesFromAllAgents({ file_ids: [...keptFileIds] });
     }
     await db.deleteToolCalls(user.id);
     await db.deleteUserAgents(user.id);

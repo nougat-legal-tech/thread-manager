@@ -1702,7 +1702,12 @@ const deleteAgentHandler = async (req, res) => {
      * file first, and keep the agent if the vector store refuses, so a retry can finish. */
     const agentFiles = await db.getFiles({ 'metadata.embeddedEntities': id });
     for (const file of agentFiles) {
-      await deleteVectors(req, file, { entityId: id });
+      try {
+        await deleteVectors(req, file, { entityId: id });
+      } catch (error) {
+        logger.error(`[/Agents/:id] Keeping agent ${id}: vectors of file ${file.file_id} remain`);
+        throw error;
+      }
     }
     await db.deleteAgent({ id });
     return res.json({ message: 'Agent deleted' });

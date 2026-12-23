@@ -106,6 +106,14 @@ describe('deleteVectors', () => {
     ).rejects.toThrow('down');
   });
 
+  it('fails the delete on a connection error with no response, so the record is kept', async () => {
+    getFiles.mockResolvedValue([{ file_id: 'f1', metadata: {} }]);
+    axios.delete.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    await expect(deleteVectors(req, { file_id: 'f1', embedded: true })).rejects.toThrow(
+      'ECONNREFUSED',
+    );
+  });
+
   it('does nothing for a file that was never embedded', async () => {
     await deleteVectors(req, { file_id: 'f1', embedded: false });
     expect(getFiles).not.toHaveBeenCalled();

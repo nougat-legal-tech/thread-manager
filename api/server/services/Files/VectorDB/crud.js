@@ -81,11 +81,10 @@ const deleteVectors = async (req, file, { entityId } = {}) => {
         error,
         message: 'Error deleting vectors',
       });
-      if (
-        error.response &&
-        error.response.status !== 404 &&
-        (error.response.status < 200 || error.response.status >= 300)
-      ) {
+      /* Only a 404 means the namespace holds nothing of this file. Any other failure,
+       * a connection error with no response included, keeps the record so a retry
+       * can still find the vectors. */
+      if (error.response?.status !== 404) {
         logger.warn('Error deleting vectors, file will not be deleted');
         throw new Error(error.message || 'An error occurred during file deletion.');
       }

@@ -9,6 +9,7 @@ const mockDeleteUserKey = jest.fn();
 const mockDeleteConvos = jest.fn();
 const mockDeleteFiles = jest.fn();
 const mockGetFiles = jest.fn();
+const mockRemoveAgentResourceFilesFromAllAgents = jest.fn();
 const mockUpdateUserPlugins = jest.fn();
 const mockUpdateUser = jest.fn();
 const mockFindToken = jest.fn();
@@ -95,6 +96,8 @@ jest.mock('~/models', () => ({
   updateUser: (...args) => mockUpdateUser(...args),
   findToken: (...args) => mockFindToken(...args),
   getFiles: (...args) => mockGetFiles(...args),
+  removeAgentResourceFilesFromAllAgents: (...args) =>
+    mockRemoveAgentResourceFilesFromAllAgents(...args),
   deleteToolCalls: (...args) => mockDeleteToolCalls(...args),
   deleteUserAgents: (...args) => mockDeleteUserAgents(...args),
   deleteUserPrompts: (...args) => mockDeleteUserPrompts(...args),
@@ -482,5 +485,18 @@ describe('deleteUserController - file records whose vectors could not be removed
     expect(res.status).toHaveBeenCalledWith(200);
     expect(mockDeleteFiles).toHaveBeenCalledWith(['gone']);
     expect(mockDeleteFiles).not.toHaveBeenCalledWith(null, 'user1');
+    expect(mockRemoveAgentResourceFilesFromAllAgents).toHaveBeenCalledWith({ file_ids: ['kept'] });
+  });
+
+  it('keeps every record when the file deletion step itself fails', async () => {
+    const req = { user: { id: 'user1', _id: 'user1', email: 'a@b.com' }, body: {} };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+    mockGetFiles.mockResolvedValue([{ file_id: 'a' }, { file_id: 'b' }]);
+    mockProcessDeleteRequest.mockRejectedValue(new Error('db down'));
+
+    await deleteUserController(req, createRes());
+
+    expect(mockDeleteFiles).not.toHaveBeenCalledWith(null, 'user1');
+    expect(mockDeleteFiles).toHaveBeenCalledWith([]);
   });
 });
