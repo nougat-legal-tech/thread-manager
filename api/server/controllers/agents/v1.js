@@ -88,6 +88,7 @@ const { attachOwnerContacts } = require('~/server/services/Agents/ownerContact')
 const { getMCPServersRegistry } = require('~/config');
 const { getLogStores } = require('~/cache');
 const db = require('~/models');
+const { deleteVectors } = require('~/server/services/Files/VectorDB/crud');
 
 const systemTools = {
   [Tools.execute_code]: true,
@@ -1696,6 +1697,12 @@ const deleteAgentHandler = async (req, res) => {
     const agent = await db.getAgent({ id });
     if (!agent) {
       return res.status(404).json({ error: 'Agent not found' });
+    }
+    /* Vectors embedded under this agent's id would outlive it: remove that copy of each
+     * file first, and keep the agent if the vector store refuses, so a retry can finish. */
+    const agentFiles = await db.getFiles({ 'metadata.embeddedEntities': id });
+    for (const file of agentFiles) {
+      await deleteVectors(req, file, { entityId: id });
     }
     await db.deleteAgent({ id });
     return res.json({ message: 'Agent deleted' });

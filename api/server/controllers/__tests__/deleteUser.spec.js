@@ -459,3 +459,28 @@ describe('deleteUserController - 2FA enforcement', () => {
     expect(mockDeleteMessages).toHaveBeenCalled();
   });
 });
+
+describe('deleteUserController - file records whose vectors could not be removed', () => {
+  it('deletes every file record when all vector deletes succeed', async () => {
+    const req = { user: { id: 'user1', _id: 'user1', email: 'a@b.com' }, body: {} };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+
+    await deleteUserController(req, createRes());
+
+    expect(mockDeleteFiles).toHaveBeenCalledWith(null, 'user1');
+  });
+
+  it('keeps the records of files whose vectors could not be removed', async () => {
+    const req = { user: { id: 'user1', _id: 'user1', email: 'a@b.com' }, body: {} };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+    mockGetFiles.mockResolvedValue([{ file_id: 'kept' }, { file_id: 'gone' }]);
+    mockProcessDeleteRequest.mockResolvedValue({ deletedFileIds: [], failedFileIds: ['kept'] });
+
+    const res = createRes();
+    await deleteUserController(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(mockDeleteFiles).toHaveBeenCalledWith(['gone']);
+    expect(mockDeleteFiles).not.toHaveBeenCalledWith(null, 'user1');
+  });
+});

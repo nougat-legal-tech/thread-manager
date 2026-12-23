@@ -91,6 +91,21 @@ describe('deleteVectors', () => {
     await expect(deleteVectors(req, { file_id: 'f1', embedded: true })).rejects.toThrow('down');
   });
 
+  it('with entityId deletes only that agent copy, without reading the record', async () => {
+    await deleteVectors(req, { file_id: 'f1', embedded: true }, { entityId: 'agent_a' });
+    expect(getFiles).not.toHaveBeenCalled();
+    expect(tokensUsed()).toEqual(['Bearer entity:user-1:agent_a']);
+  });
+
+  it('with entityId fails when the vector store fails, so the agent is kept', async () => {
+    axios.delete.mockRejectedValueOnce(
+      Object.assign(new Error('down'), { response: { status: 503 } }),
+    );
+    await expect(
+      deleteVectors(req, { file_id: 'f1', embedded: true }, { entityId: 'agent_a' }),
+    ).rejects.toThrow('down');
+  });
+
   it('does nothing for a file that was never embedded', async () => {
     await deleteVectors(req, { file_id: 'f1', embedded: false });
     expect(getFiles).not.toHaveBeenCalled();

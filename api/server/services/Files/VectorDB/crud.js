@@ -22,8 +22,28 @@ const { getFiles } = require('~/models');
  *          A promise that resolves when the file has been successfully deleted, or throws an error if the
  *          file path is invalid or if there is an error in deletion.
  */
-const deleteVectors = async (req, file) => {
+const deleteVectors = async (req, file, { entityId } = {}) => {
   if (!file.embedded || !process.env.RAG_API_URL) {
+    return;
+  }
+  /* With entityId, only that agent's copy goes, as when the agent itself is deleted
+   * and the file stays with its owner and any other agent. */
+  if (entityId) {
+    try {
+      await axios.delete(`${process.env.RAG_API_URL}/documents`, {
+        headers: {
+          Authorization: `Bearer ${generateRagScopedToken(req.user.id.toString(), String(entityId))}`,
+          'Content-Type': 'application/json',
+          accept: 'application/json',
+        },
+        data: [file.file_id],
+      });
+    } catch (error) {
+      logAxiosError({ error, message: 'Error deleting agent vectors' });
+      if (error.response?.status !== 404) {
+        throw new Error(error.message || 'An error occurred during vector deletion.');
+      }
+    }
     return;
   }
   /* Vectors live under each namespace that embedded them: the user's own, and each

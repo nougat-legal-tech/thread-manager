@@ -126,15 +126,22 @@ const acceptTermsController = async (req, res) => {
   }
 };
 
+/**
+ * Deletes the user's files and returns the ids it could not fully delete. Those keep
+ * their records, which list where their vectors live, so a later cleanup can finish.
+ */
 const deleteUserFiles = async (req) => {
+  let userFiles = [];
   try {
-    const userFiles = await db.getFiles({ user: req.user.id });
-    await processDeleteRequest({
+    userFiles = await db.getFiles({ user: req.user.id });
+    const result = await processDeleteRequest({
       req,
       files: userFiles,
     });
+    return result?.failedFileIds ?? [];
   } catch (error) {
     logger.error('[deleteUserFiles]', error);
+    return userFiles.map((file) => file.file_id);
   }
 };
 
@@ -509,8 +516,16 @@ const deleteUserController = async (req, res) => {
     await db.deletePresets(user.id);
     await deleteUserPluginAuth(user.id, null, true);
     await deleteAllSharedLinksWithCleanup(user.id);
-    await deleteUserFiles(req);
-    await db.deleteFiles(null, user.id);
+    const keptFileIds = new Set(await deleteUserFiles(req));
+    if (keptFileIds.size === 0) {
+      await db.deleteFiles(null, user.id);
+    } else {
+      logger.warn(`[deleteUserController] Keeping ${keptFileIds.size} file record(s) for cleanup`);
+      const remaining = await db.getFiles({ user: user.id }, null, { file_id: 1 });
+      await db.deleteFiles(
+        remaining.map((file) => file.file_id).filter((fileId) => !keptFileIds.has(fileId)),
+      );
+    }
     await db.deleteToolCalls(user.id);
     await db.deleteUserAgents(user.id);
     await db.deleteAllAgentApiKeys(user._id);
