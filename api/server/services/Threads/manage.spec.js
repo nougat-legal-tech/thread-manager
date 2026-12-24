@@ -27,7 +27,7 @@ jest.mock('~/server/services/Files/process', () => ({
   retrieveAndProcessFile: jest.fn(),
 }));
 
-const { recordUsage } = require('./manage');
+const { recordUsage, initThread } = require('./manage');
 
 describe('recordUsage', () => {
   beforeEach(() => {
@@ -87,5 +87,49 @@ describe('recordUsage', () => {
       expect.objectContaining({ transactions: undefined }),
       expect.any(Object),
     );
+  });
+});
+
+describe('initThread', () => {
+  const body = { messages: [{ role: 'user', content: 'hello' }], metadata: { user: 'user-123' } };
+  const createOpenAI = (retrieve) => ({
+    req: { user: { id: 'user-123' } },
+    beta: {
+      threads: {
+        retrieve,
+        create: jest.fn().mockResolvedValue({ id: 'thread-new' }),
+        messages: { create: jest.fn().mockResolvedValue({ id: 'message-1' }) },
+      },
+    },
+  });
+
+  it.each([
+    ["another user's thread", { metadata: { user: 'user-456' } }],
+    ['a thread that names no user', { metadata: {} }],
+  ])('refuses %s', async (_name, thread) => {
+    const openai = createOpenAI(jest.fn().mockResolvedValue(thread));
+
+    await expect(initThread({ openai, body, thread_id: 'thread-1' })).rejects.toThrow(
+      'Thread does not belong to the user',
+    );
+    expect(openai.beta.threads.messages.create).not.toHaveBeenCalled();
+  });
+
+  it("adds the message to the user's own thread", async () => {
+    const openai = createOpenAI(jest.fn().mockResolvedValue({ metadata: { user: 'user-123' } }));
+
+    const result = await initThread({ openai, body, thread_id: 'thread-1' });
+
+    expect(result.thread_id).toBe('thread-1');
+    expect(openai.beta.threads.messages.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a thread without a lookup when none is given', async () => {
+    const openai = createOpenAI(jest.fn());
+
+    const result = await initThread({ openai, body });
+
+    expect(result.thread_id).toBe('thread-new');
+    expect(openai.beta.threads.retrieve).not.toHaveBeenCalled();
   });
 });

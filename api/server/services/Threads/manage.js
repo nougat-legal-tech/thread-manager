@@ -26,6 +26,11 @@ async function initThread({ openai, body, thread_id: _thread_id }) {
   let thread = {};
   const messages = [];
   if (_thread_id) {
+    /* The id comes from the client, and all threads share one provider account. */
+    const existing = await openai.beta.threads.retrieve(_thread_id);
+    if (existing?.metadata?.user !== openai.req.user.id) {
+      throw new Error('Thread does not belong to the user');
+    }
     const message = await openai.beta.threads.messages.create(_thread_id, body.messages[0]);
     messages.push(message);
   } else {
