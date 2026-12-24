@@ -51,6 +51,7 @@ const {
 const { fileAccess } = require('~/server/middleware/accessResources/fileAccess');
 const { getStrategyFunctions } = require('~/server/services/Files/strategies');
 const { getOpenAIClient } = require('~/server/controllers/assistants/helpers');
+const validateAuthor = require('~/server/middleware/assistants/validateAuthor');
 const { hasCapability } = require('~/server/middleware/roles/capabilities');
 const { getRoleByName } = require('~/models');
 const { checkPermission } = require('~/server/services/PermissionService');
@@ -843,6 +844,7 @@ const assertLegacyAssistantUploadAllowed = async (req, res, metadata) => {
   }
 
   const { openai } = await getOpenAIClient({ req });
+  await validateAuthor({ req, openai, overrideAssistantId: metadata.assistant_id });
   const assistant = await openai.beta.assistants.retrieve(metadata.assistant_id);
   const isNativeToolPermitted = await resolveAssistantToolPermissions({
     req,
