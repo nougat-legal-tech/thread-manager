@@ -99,6 +99,26 @@ describe('DELETE /files for files with no record, on an assistant', () => {
     expect(mockProcessDeleteRequest).not.toHaveBeenCalled();
   });
 
+  it('passes on only Azure files, by id, from the Azure branch', async () => {
+    mockGetAssistant.mockResolvedValue({ assistant_id: 'asst_mine', user: 'user-1' });
+    const azureFile = { file_id: 'assistant-abc', filepath: 'azureAssistants', source: 'azure' };
+    const res = await request(app)
+      .delete('/files')
+      .send({
+        assistant_id: 'asst_mine',
+        files: [
+          { ...azureFile, embedded: true, user: 'victim' },
+          { file_id: 'record-of-someone-else', source: 'text' },
+          { file_id: 'record-of-someone-else', source: 'azure', embedded: true },
+          { file_id: 'file-other', filepath: 'images/victim/a.png', source: 's3', user: 'victim' },
+        ],
+      });
+    expect(res.status).toBe(200);
+    expect(mockProcessDeleteRequest).toHaveBeenCalledWith(
+      expect.objectContaining({ files: [azureFile] }),
+    );
+  });
+
   it("refuses to unlink the caller's own recorded file from someone else's assistant", async () => {
     mockGetFiles.mockResolvedValue([{ ...unrecordedFile, user: 'user-1' }]);
     mockGetAssistant.mockResolvedValue(null);

@@ -363,7 +363,12 @@ router.delete('/', fileUploadIpLimiter, fileUploadUserLimiter, async (req, res) 
       req.body.assistant_id &&
       req.body.files?.[0]?.filepath === EModelEndpoint.azureAssistants
     ) {
-      const result = await processDeleteRequest({ req, files: req.body.files });
+      /* No record vouches for these, so only their ids are taken from the request: any other
+       * source, owner or path in it would steer the delete at someone else's file. */
+      const azureFiles = files
+        .filter((file) => file.source === FileSources.azure)
+        .map(({ file_id, filepath, source }) => ({ file_id, filepath, source }));
+      const result = await processDeleteRequest({ req, files: azureFiles });
       sendDeleteResult(result, 'File associations removed successfully from Azure Assistant');
       return;
     }
