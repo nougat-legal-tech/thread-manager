@@ -240,6 +240,18 @@ router.delete('/', fileUploadIpLimiter, fileUploadUserLimiter, async (req, res) 
     const fileIds = files.map((file) => file.file_id);
     const dbFiles = await db.getFiles({ file_id: { $in: fileIds } });
 
+    /* Every branch below hands `assistant_id` to the delete pass, which unlinks from that
+     * assistant and rewrites its tools, so it must be the caller's own. */
+    if (req.body.assistant_id) {
+      const ownedAssistant = await db.getAssistant({
+        assistantId: req.body.assistant_id,
+        user: req.user.id,
+      });
+      if (ownedAssistant == null) {
+        return res.status(403).json({ message: 'You can only change assistants you own' });
+      }
+    }
+
     if (req.body.agent_id && req.body.tool_resource) {
       if (!isAgentToolResourceKey(req.body.tool_resource)) {
         return res.status(400).json({ message: 'Invalid agent tool resource' });
@@ -335,21 +347,8 @@ router.delete('/', fileUploadIpLimiter, fileUploadUserLimiter, async (req, res) 
       });
     }
 
-    /* These branches act on files with no record here, as the request lists them, so the
-     * assistant they unlink from must be the caller's own. */
-    const ownsRequestedAssistant = async () => {
-      const owned = await db.getAssistant({
-        assistantId: req.body.assistant_id,
-        user: req.user.id,
-      });
-      return owned != null;
-    };
-
     /* Handle assistant unlinking even if no valid files to delete */
     if (req.body.assistant_id && req.body.tool_resource && dbFiles.length === 0) {
-      if (!(await ownsRequestedAssistant())) {
-        return res.status(403).json({ message: 'You can only change assistants you own' });
-      }
       const assistant = await db.getAssistant({
         assistantId: req.body.assistant_id,
       });
@@ -364,9 +363,6 @@ router.delete('/', fileUploadIpLimiter, fileUploadUserLimiter, async (req, res) 
       req.body.assistant_id &&
       req.body.files?.[0]?.filepath === EModelEndpoint.azureAssistants
     ) {
-      if (!(await ownsRequestedAssistant())) {
-        return res.status(403).json({ message: 'You can only change assistants you own' });
-      }
       const result = await processDeleteRequest({ req, files: req.body.files });
       sendDeleteResult(result, 'File associations removed successfully from Azure Assistant');
       return;

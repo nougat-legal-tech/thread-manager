@@ -970,14 +970,14 @@ describe('File Routes - Delete with Agent Access', () => {
           files: [{ file_id: strangerFileId, filepath: '/uploads/stranger.txt' }],
         });
 
-      expect(response.status).toBe(200);
-      expect(processDeleteRequest).toHaveBeenCalledWith(expect.objectContaining({ files: [] }));
+      expect(response.status).toBe(403);
+      expect(processDeleteRequest).not.toHaveBeenCalled();
     });
 
     it('unlinks the requested assistant own files', async () => {
       const ownFileId = uuidv4();
       await mongoose.connection.collection('assistants').insertOne({
-        user: new mongoose.Types.ObjectId(),
+        user: new mongoose.Types.ObjectId(otherUserId),
         assistant_id: 'asst_requested',
         tool_resources: { file_search: { file_ids: [ownFileId] } },
       });
@@ -1005,8 +1005,8 @@ describe('File Routes - Delete with Agent Access', () => {
           files: [{ file_id: uuidv4(), filepath: '/uploads/ghost.txt' }],
         });
 
-      expect(response.status).toBe(200);
-      expect(processDeleteRequest).toHaveBeenCalledWith(expect.objectContaining({ files: [] }));
+      expect(response.status).toBe(403);
+      expect(processDeleteRequest).not.toHaveBeenCalled();
     });
   });
 

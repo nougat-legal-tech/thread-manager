@@ -99,6 +99,16 @@ describe('DELETE /files for files with no record, on an assistant', () => {
     expect(mockProcessDeleteRequest).not.toHaveBeenCalled();
   });
 
+  it("refuses to unlink the caller's own recorded file from someone else's assistant", async () => {
+    mockGetFiles.mockResolvedValue([{ ...unrecordedFile, user: 'user-1' }]);
+    mockGetAssistant.mockResolvedValue(null);
+    const res = await request(app)
+      .delete('/files')
+      .send({ files: [unrecordedFile], assistant_id: 'asst_other', tool_resource: 'file_search' });
+    expect(res.status).toBe(403);
+    expect(mockProcessDeleteRequest).not.toHaveBeenCalled();
+  });
+
   it('unlinks from an assistant the caller owns', async () => {
     mockGetAssistant.mockResolvedValue({
       assistant_id: 'asst_mine',
