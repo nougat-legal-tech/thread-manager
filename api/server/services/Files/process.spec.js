@@ -268,7 +268,9 @@ const {
 } = require('librechat-data-provider');
 const { mergeFileConfig } = require('librechat-data-provider');
 const { checkCapability } = require('~/server/services/Config');
+const { getOpenAIClient } = require('~/server/controllers/assistants/helpers');
 const { loadAuthValues } = require('~/server/services/Tools/credentials');
+const { LB_QueueAsyncCall } = require('~/server/utils/queue');
 const { getStrategyFunctions } = require('~/server/services/Files/strategies');
 const { uploadVectors } = require('./VectorDB/crud');
 const { logger } = require('@librechat/data-schemas');
@@ -2573,6 +2575,36 @@ describe('processDeleteRequest', () => {
 
     expect(db.deleteFiles).toHaveBeenCalledWith(['expired-file']);
     expect(result).toEqual({ deletedFileIds: ['expired-file'], failedFileIds: [] });
+  });
+
+  it('still deletes the other files when a provider client cannot be built', async () => {
+    getOpenAIClient.mockRejectedValueOnce(new Error('Assistants API key not provided'));
+    LB_QueueAsyncCall.mockImplementationOnce((run, _args, done) =>
+      run().then((result) => done(null, result), done),
+    );
+    getStrategyFunctions.mockImplementation((source) => ({
+      deleteFile: jest.fn(async (_req, _file, openai) => {
+        if (source === FileSources.openai) {
+          await openai.files.delete();
+        }
+      }),
+    }));
+    db.deleteFiles.mockResolvedValue({ deletedCount: 1 });
+
+    const result = await processDeleteRequest({
+      req: {
+        body: {},
+        config: { endpoints: { [EModelEndpoint.assistants]: {} } },
+        user: { id: 'user-123', tenantId: 'tenant-a' },
+      },
+      files: [
+        { file_id: 'file-1', filepath: 'https://x/files/file-1', source: FileSources.openai },
+        { file_id: 'local-1', filepath: '/images/user-123/a.png', source: FileSources.local },
+      ],
+    });
+
+    expect(db.deleteFiles).toHaveBeenCalledWith(['local-1']);
+    expect(result).toEqual({ deletedFileIds: ['local-1'], failedFileIds: ['file-1'] });
   });
 
   it('does not treat unrelated not found messages as missing storage', async () => {

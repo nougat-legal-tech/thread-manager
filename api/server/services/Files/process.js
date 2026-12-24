@@ -244,7 +244,7 @@ const processDeleteRequest = async ({ req, files }) => {
   /** @type {Record<string, OpenAI | undefined>} */
   const client = { [FileSources.openai]: undefined, [FileSources.azure]: undefined };
   const initializeClients = async () => {
-    if (appConfig.endpoints?.[EModelEndpoint.assistants]) {
+    if (appConfig.endpoints?.[EModelEndpoint.assistants] || process.env.ASSISTANTS_API_KEY) {
       const openAIClient = await getOpenAIClient({
         req,
         overrideEndpoint: EModelEndpoint.assistants,
@@ -276,7 +276,12 @@ const processDeleteRequest = async ({ req, files }) => {
     }
 
     if (checkOpenAIStorage(source) && !client[source]) {
-      await initializeClients();
+      try {
+        await initializeClients();
+      } catch (error) {
+        /* Only the files of this provider fail then; the others are still deleted. */
+        logger.error(`Error initializing the ${source} client for file deletion`, error);
+      }
     }
 
     const openai = client[source];

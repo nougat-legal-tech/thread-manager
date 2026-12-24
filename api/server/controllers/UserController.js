@@ -132,8 +132,9 @@ const acceptTermsController = async (req, res) => {
  */
 const deleteUserFiles = async (req) => {
   try {
-    /* Express 5 leaves the body undefined on a DELETE without one, and the delete pass reads it. */
-    req.body = req.body || {};
+    /* The delete pass reads the body, which express 5 leaves undefined on a DELETE without one,
+     * and unlinks from any assistant it names, which an account deletion has no use for. */
+    req.body = {};
     const userFiles = await db.getFiles({ user: req.user.id });
     const result = await processDeleteRequest({
       req,

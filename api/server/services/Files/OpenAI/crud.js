@@ -48,7 +48,7 @@ async function uploadOpenAIFile({ req, file, openai }) {
  */
 async function deleteOpenAIFile(req, file, openai) {
   try {
-    const res = await openai.files.del(file.file_id);
+    const res = await openai.files.delete(file.file_id);
     if (!res.deleted) {
       throw new Error('OpenAI returned `false` for deleted status');
     }

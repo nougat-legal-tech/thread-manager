@@ -509,4 +509,16 @@ describe('deleteUserController - file records whose vectors could not be removed
     expect(mockProcessDeleteRequest).toHaveBeenCalledTimes(1);
     expect(mockProcessDeleteRequest.mock.calls[0][0].req.body).toEqual({});
   });
+
+  it('does not let the request name an assistant to unlink the files from', async () => {
+    const req = {
+      user: { id: 'user1', _id: 'user1', email: 'a@b.com' },
+      body: { assistant_id: 'asst_other', tool_resource: 'code_interpreter' },
+    };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+
+    await deleteUserController(req, createRes());
+
+    expect(mockProcessDeleteRequest.mock.calls[0][0].req.body).toEqual({});
+  });
 });
