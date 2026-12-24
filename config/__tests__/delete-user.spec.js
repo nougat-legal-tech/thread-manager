@@ -126,6 +126,7 @@ describe('Delete user CLI', () => {
     mockDeleteVectors.mockReset().mockResolvedValue(undefined);
     mockModelFor('Agent').distinct = jest.fn(async () => []);
     mockModelFor('File').find = jest.fn(() => ({ lean: async () => [] }));
+    mockModelFor('File').distinct = jest.fn(async () => []);
     process.env.RAG_API_URL = 'http://rag.test';
   });
 
@@ -253,6 +254,10 @@ describe('Delete user CLI', () => {
   });
 
   describe('search data', () => {
+    const recordsToDelete = (clearedFileIds) => ({
+      user: USER_ID,
+      $or: [{ embedded: { $ne: true } }, { file_id: { $in: clearedFileIds } }],
+    });
     const ownFile = {
       file_id: 'own',
       user: USER_ID,
@@ -279,7 +284,7 @@ describe('Delete user CLI', () => {
         // Only this user's agent: the owner and other agents keep their copies.
         [req, sharedFile, { entityId: 'agent_mine' }],
       ]);
-      expect(deleteFiles).toHaveBeenCalledWith({ user: USER_ID, file_id: { $nin: [] } });
+      expect(deleteFiles).toHaveBeenCalledWith(recordsToDelete(['own']));
       expect(mockDeleteVectors.mock.invocationCallOrder[1]).toBeLessThan(
         deleteFiles.mock.invocationCallOrder[0],
       );
@@ -290,14 +295,25 @@ describe('Delete user CLI', () => {
       mockDeleteVectors.mockRejectedValueOnce(new Error('search service down'));
       expect(await runCli()).toBe(0);
 
-      expect(mockModelFor('File').deleteMany).toHaveBeenCalledWith({
-        user: USER_ID,
-        file_id: { $nin: ['own'] },
-      });
+      expect(mockModelFor('File').deleteMany).toHaveBeenCalledWith(recordsToDelete([]));
       expect(mockMethods.removeAgentResourceFilesFromAllAgents).toHaveBeenCalledWith({
         file_ids: ['own'],
       });
       expect(mockMethods.deleteUserById).toHaveBeenCalled();
+    });
+
+    it('keeps the record of a file embedded while the script runs', async () => {
+      const deleteFiles = mockModelFor('File').deleteMany;
+      mockModelFor('File').distinct = jest.fn(async () => ['late']);
+      expect(await runCli()).toBe(0);
+
+      expect(deleteFiles).toHaveBeenCalledWith(recordsToDelete(['own']));
+      expect(mockModelFor('File').distinct.mock.invocationCallOrder[0]).toBeGreaterThan(
+        deleteFiles.mock.invocationCallOrder[0],
+      );
+      expect(mockMethods.removeAgentResourceFilesFromAllAgents).toHaveBeenCalledWith({
+        file_ids: ['late'],
+      });
     });
 
     it('keeps embedded file records when the search service is not configured', async () => {
@@ -305,10 +321,7 @@ describe('Delete user CLI', () => {
       expect(await runCli()).toBe(0);
 
       expect(mockDeleteVectors).not.toHaveBeenCalled();
-      expect(mockModelFor('File').deleteMany).toHaveBeenCalledWith({
-        user: USER_ID,
-        file_id: { $nin: ['own'] },
-      });
+      expect(mockModelFor('File').deleteMany).toHaveBeenCalledWith(recordsToDelete([]));
     });
   });
 

@@ -125,6 +125,7 @@ async function gracefulExit(code = 0) {
   let scheduleSuspensionToken;
   let userDeleted = false;
   const keptFileIds = [];
+  const clearedFileIds = [];
   let remainingSearchData = 0;
 
   try {
@@ -225,6 +226,9 @@ async function gracefulExit(code = 0) {
         for (const entityId of entityIds) {
           await runAsSystem(() => deleteVectors({ user: { id: uid } }, file, { entityId }));
         }
+        if (isOwnFile) {
+          clearedFileIds.push(file.file_id);
+        }
       } catch (error) {
         console.error(`Search data of file ${file.file_id} remains:`, error.message);
         remainingSearchData += 1;
@@ -250,7 +254,12 @@ async function gracefulExit(code = 0) {
       ConversationTag.deleteMany({ user: uid }),
       Conversation.deleteMany({ user: uid }),
       Message.deleteMany({ user: uid }),
-      File.deleteMany({ user: uid, file_id: { $nin: keptFileIds } }),
+      // Only records with nothing left in search. A file embedded after the list above was
+      // read keeps its record too.
+      File.deleteMany({
+        user: uid,
+        $or: [{ embedded: { $ne: true } }, { file_id: { $in: clearedFileIds } }],
+      }),
       Key.deleteMany({ userId: uid }),
       MemoryEntry.deleteMany({ userId: uid }),
       PluginAuth.deleteMany({ userId: uid }),
@@ -269,6 +278,16 @@ async function gracefulExit(code = 0) {
     }
 
     await Promise.all(tasks);
+    const lateFileIds = await File.distinct('file_id', {
+      user: uid,
+      file_id: { $nin: keptFileIds },
+    });
+    if (lateFileIds.length > 0) {
+      remainingSearchData += lateFileIds.length;
+      await runAsSystem(() =>
+        methods.removeAgentResourceFilesFromAllAgents({ file_ids: lateFileIds }),
+      );
+    }
     await runAsSystem(() => methods.deleteSchedulesByUser(uid));
 
     // 7) Remove user from all groups
