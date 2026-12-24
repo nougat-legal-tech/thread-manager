@@ -798,7 +798,9 @@ async def _checked_untraced(  # noqa: C901 - retries and readback recovery are e
             raise type(exc)(message, request=getattr(exc, "_request", None)) from exc
 
 
-_REQUIRE_TRUSTED_APPROVAL_HEADER = os.getenv("MCP_REQUIRE_TRUSTED_APPROVAL_HEADER", "false").strip().lower() in {
+# Void and approve tools refuse to act without the harness's trusted approval
+# header. On by default; set MCP_REQUIRE_TRUSTED_APPROVAL_HEADER=false to relax.
+_REQUIRE_TRUSTED_APPROVAL_HEADER = os.getenv("MCP_REQUIRE_TRUSTED_APPROVAL_HEADER", "true").strip().lower() in {
     "1",
     "true",
     "yes",
@@ -2344,6 +2346,11 @@ async def decide_meeting_suggestion(
             "error": "confirmation_required",
             "message": f"Ask the user for explicit confirmation, then pass {expected_confirmation!r}.",
         }
+    if decision == "approve" and _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        return {
+            "error": "confirmation_required",
+            "message": "Explicit user approval is required to book this meeting.",
+        }
     payload: dict[str, Any] = {
         "suggestionId": suggestion_id,
         "decision": decision,
@@ -2666,9 +2673,7 @@ async def update_organization_approval_policy(
     )
 
 
-@mcp.tool(
-    description="Search authenticated, already-ingested firm email by subject, sender, recipient, or message text."
-)
+@mcp.tool(description="Search your own already-ingested email by subject, sender, recipient, or message text.")
 async def search_email_messages(
     ctx: Context,
     query: str,
@@ -4684,6 +4689,11 @@ async def void_docusign_envelope(
     app_id: str | None = None,
     confirm: bool = False,
 ) -> dict:
+    if confirm and _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This envelope needs the person's own confirmation. Show them the envelope and reason and ask them "
+            "to approve it before voiding."
+        )
     return await _post(
         ctx,
         f"/api/core/external-integrations/docusign/envelopes/{envelope_id}/void/",
@@ -5443,6 +5453,15 @@ async def resolve_seriesai_pending_action(
     app_id: str | None = None,
     approval_token: str | None = None,
 ) -> dict:
+    if (
+        str(decision or "").strip().lower() in {"approve", "approved"}
+        and _REQUIRE_TRUSTED_APPROVAL_HEADER
+        and not _harness_confirmed_approval(ctx)
+    ):
+        raise ValueError(
+            "This pending action needs the person's own confirmation. Show them the preview and ask them to "
+            "approve it; it cannot be approved from a tool call."
+        )
     payload = {
         "organizationId": organization_id,
         "appId": app_id,
@@ -7660,6 +7679,11 @@ async def manage_automation(
         return {
             "error": "confirmation_required",
             "message": f"Ask the user to explicitly confirm before you {action} this automation, then retry.",
+        }
+    if action == "approve" and _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        return {
+            "error": "confirmation_required",
+            "message": "Explicit user approval is required to approve this automation.",
         }
     path = f"/api/core/automations/{quote(str(automation_id), safe='')}"
     if action == "delete":

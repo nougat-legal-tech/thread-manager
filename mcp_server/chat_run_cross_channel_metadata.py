@@ -2096,8 +2096,7 @@ CHAT_RUN_CROSS_CHANNEL_MCP_METADATA = {
     },
     "search_email_messages": {
         "appIds": ["1", "2", "3", "4", "5"],
-        "description": "Search authenticated, already-ingested firm email by subject, "
-        "sender, recipient, or message text.",
+        "description": "Search your own already-ingested email by subject, sender, recipient, or message text.",
         "destructive": False,
         "invocationGuidance": "Search the indexed Vienna email corpus only; do not imply complete mailbox coverage.",
         "mappingQuality": "exact",
