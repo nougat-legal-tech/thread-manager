@@ -8,6 +8,7 @@ const {
   generateShortLivedToken,
   generateRagScopedToken,
 } = require('@librechat/api');
+const { getFiles } = require('~/models');
 
 /**
  * Deletes a file from the vector database. This function takes a file object, constructs the full path, and
@@ -21,33 +22,72 @@ const {
  *          A promise that resolves when the file has been successfully deleted, or throws an error if the
  *          file path is invalid or if there is an error in deletion.
  */
-const deleteVectors = async (req, file) => {
+const deleteVectors = async (req, file, { entityId } = {}) => {
   if (!file.embedded || !process.env.RAG_API_URL) {
     return;
   }
-  try {
-    const jwtToken = generateShortLivedToken(req.user.id);
-
-    return await axios.delete(`${process.env.RAG_API_URL}/documents`, {
-      headers: {
-        Authorization: `Bearer ${jwtToken}`,
-        'Content-Type': 'application/json',
-        accept: 'application/json',
-      },
-      data: [file.file_id],
-    });
-  } catch (error) {
-    logAxiosError({
-      error,
-      message: 'Error deleting vectors',
-    });
-    if (
-      error.response &&
-      error.response.status !== 404 &&
-      (error.response.status < 200 || error.response.status >= 300)
-    ) {
-      logger.warn('Error deleting vectors, file will not be deleted');
-      throw new Error(error.message || 'An error occurred during file deletion.');
+  /* With entityId, only that agent's copy goes, as when the agent itself is deleted
+   * and the file stays with its owner and any other agent. */
+  if (entityId) {
+    try {
+      await axios.delete(`${process.env.RAG_API_URL}/documents`, {
+        headers: {
+          Authorization: `Bearer ${generateRagScopedToken(req.user.id.toString(), String(entityId))}`,
+          'Content-Type': 'application/json',
+          accept: 'application/json',
+        },
+        data: [file.file_id],
+      });
+    } catch (error) {
+      logAxiosError({ error, message: 'Error deleting agent vectors' });
+      if (error.response?.status !== 404) {
+        throw new Error(error.message || 'An error occurred during vector deletion.');
+      }
+    }
+    return;
+  }
+  /* Vectors live under each namespace that embedded them: the user's own, and each
+   * agent's entity id. A user token reaches only the first, and RAG answers 404 for the
+   * rest, so without a token scoped to each agent its copy outlived the file. The list
+   * comes from the stored record, never from the request body. Records from before
+   * namespaces were tracked list none, so the agent a delete is made from is added too,
+   * but only when the route checked edit access to it (agent_id with tool_resource). */
+  const userId = req.user.id.toString();
+  const [stored] = await getFiles({ file_id: file.file_id });
+  const checkedAgentId =
+    req.body?.agent_id && req.body?.tool_resource ? String(req.body.agent_id) : null;
+  const entityIds = [
+    ...new Set([
+      ...(stored?.metadata?.embeddedEntities ?? []).map((id) => String(id)),
+      ...(checkedAgentId ? [checkedAgentId] : []),
+    ]),
+  ].filter((id) => id && id !== userId);
+  const tokens = [
+    generateShortLivedToken(userId),
+    ...entityIds.map((entityId) => generateRagScopedToken(userId, entityId)),
+  ];
+  for (const jwtToken of tokens) {
+    try {
+      await axios.delete(`${process.env.RAG_API_URL}/documents`, {
+        headers: {
+          Authorization: `Bearer ${jwtToken}`,
+          'Content-Type': 'application/json',
+          accept: 'application/json',
+        },
+        data: [file.file_id],
+      });
+    } catch (error) {
+      logAxiosError({
+        error,
+        message: 'Error deleting vectors',
+      });
+      /* Only a 404 means the namespace holds nothing of this file. Any other failure,
+       * a connection error with no response included, keeps the record so a retry
+       * can still find the vectors. */
+      if (error.response?.status !== 404) {
+        logger.warn('Error deleting vectors, file will not be deleted');
+        throw new Error(error.message || 'An error occurred during file deletion.');
+      }
     }
   }
 };

@@ -5,6 +5,8 @@ const mockModelFor = (name) => {
       findOne: jest.fn(async () => null),
       deleteMany: jest.fn(async () => ({ deletedCount: 0 })),
       updateMany: jest.fn(async () => ({ modifiedCount: 0 })),
+      distinct: jest.fn(async () => []),
+      find: jest.fn(() => ({ lean: async () => [] })),
     };
   }
   return mockModelRegistry[name];
@@ -23,7 +25,9 @@ const mockMethods = {
   deleteAgentTriggerDeliveriesByUser: jest.fn(),
   cancelAgentTriggerUserPurge: jest.fn(),
   cancelAgentTriggerUserDeletion: jest.fn(),
+  removeAgentResourceFilesFromAllAgents: jest.fn(),
 };
+const mockDeleteVectors = jest.fn();
 const mockGetCleanupBlockingJobIdsForUser = jest.fn();
 const mockAbortJob = jest.fn();
 const mockDestroy = jest.fn();
@@ -55,6 +59,9 @@ jest.mock('~/cache/getLogStores', () => jest.fn());
 jest.mock('~/server/services/Config', () => ({
   getAppConfig: (...args) => mockGetAppConfig(...args),
 }));
+jest.mock('~/server/services/Files/VectorDB/crud', () => ({
+  deleteVectors: (...args) => mockDeleteVectors(...args),
+}));
 jest.mock('../helpers', () => ({
   ...jest.requireActual('../helpers'),
   askQuestion: mockAskQuestion,
@@ -80,6 +87,7 @@ const runCli = () =>
 
 describe('Delete user CLI', () => {
   const originalArgv = process.argv;
+  const originalRagUrl = process.env.RAG_API_URL;
   let logSpy;
 
   beforeEach(() => {
@@ -114,9 +122,20 @@ describe('Delete user CLI', () => {
     mockGetAppConfig.mockReset().mockResolvedValue({});
     mockRevokeUserCodeEnvironmentWorkers.mockReset().mockResolvedValue(0);
     mockAskQuestion.mockReset().mockResolvedValueOnce('y').mockResolvedValueOnce('n');
+    mockMethods.removeAgentResourceFilesFromAllAgents.mockReset().mockResolvedValue(undefined);
+    mockDeleteVectors.mockReset().mockResolvedValue(undefined);
+    mockModelFor('Agent').distinct = jest.fn(async () => []);
+    mockModelFor('File').find = jest.fn(() => ({ lean: async () => [] }));
+    mockModelFor('File').distinct = jest.fn(async () => []);
+    process.env.RAG_API_URL = 'http://rag.test';
   });
 
   afterEach(() => {
+    if (originalRagUrl === undefined) {
+      delete process.env.RAG_API_URL;
+    } else {
+      process.env.RAG_API_URL = originalRagUrl;
+    }
     process.argv = originalArgv;
     logSpy.mockRestore();
     jest.restoreAllMocks();
@@ -232,6 +251,78 @@ describe('Delete user CLI', () => {
     expect(await runCli()).toBe(0);
 
     expect(mockMethods.deleteUserCodeEnvironments).not.toHaveBeenCalled();
+  });
+
+  describe('search data', () => {
+    const recordsToDelete = (clearedFileIds) => ({
+      user: USER_ID,
+      $or: [{ embedded: { $ne: true } }, { file_id: { $in: clearedFileIds } }],
+    });
+    const ownFile = {
+      file_id: 'own',
+      user: USER_ID,
+      metadata: { embeddedEntities: ['agent_mine'] },
+    };
+    const sharedFile = {
+      file_id: 'shared',
+      user: 'someone-else',
+      metadata: { embeddedEntities: ['agent_mine', 'agent_theirs'] },
+    };
+
+    beforeEach(() => {
+      mockModelFor('Agent').distinct = jest.fn(async () => ['agent_mine']);
+      mockModelFor('File').find = jest.fn(() => ({ lean: async () => [ownFile, sharedFile] }));
+    });
+
+    it('is removed for the user and their agents before the file records go', async () => {
+      const deleteFiles = mockModelFor('File').deleteMany;
+      expect(await runCli()).toBe(0);
+
+      const req = { user: { id: USER_ID } };
+      expect(mockDeleteVectors.mock.calls).toEqual([
+        [req, ownFile, { entityId: undefined }],
+        // Only this user's agent: the owner and other agents keep their copies.
+        [req, sharedFile, { entityId: 'agent_mine' }],
+      ]);
+      expect(deleteFiles).toHaveBeenCalledWith(recordsToDelete(['own']));
+      expect(mockDeleteVectors.mock.invocationCallOrder[1]).toBeLessThan(
+        deleteFiles.mock.invocationCallOrder[0],
+      );
+      expect(mockMethods.removeAgentResourceFilesFromAllAgents).not.toHaveBeenCalled();
+    });
+
+    it('keeps the record of a file whose search data could not be removed', async () => {
+      mockDeleteVectors.mockRejectedValueOnce(new Error('search service down'));
+      expect(await runCli()).toBe(0);
+
+      expect(mockModelFor('File').deleteMany).toHaveBeenCalledWith(recordsToDelete([]));
+      expect(mockMethods.removeAgentResourceFilesFromAllAgents).toHaveBeenCalledWith({
+        file_ids: ['own'],
+      });
+      expect(mockMethods.deleteUserById).toHaveBeenCalled();
+    });
+
+    it('keeps the record of a file embedded while the script runs', async () => {
+      const deleteFiles = mockModelFor('File').deleteMany;
+      mockModelFor('File').distinct = jest.fn(async () => ['late']);
+      expect(await runCli()).toBe(0);
+
+      expect(deleteFiles).toHaveBeenCalledWith(recordsToDelete(['own']));
+      expect(mockModelFor('File').distinct.mock.invocationCallOrder[0]).toBeGreaterThan(
+        deleteFiles.mock.invocationCallOrder[0],
+      );
+      expect(mockMethods.removeAgentResourceFilesFromAllAgents).toHaveBeenCalledWith({
+        file_ids: ['late'],
+      });
+    });
+
+    it('keeps embedded file records when the search service is not configured', async () => {
+      delete process.env.RAG_API_URL;
+      expect(await runCli()).toBe(0);
+
+      expect(mockDeleteVectors).not.toHaveBeenCalled();
+      expect(mockModelFor('File').deleteMany).toHaveBeenCalledWith(recordsToDelete([]));
+    });
   });
 
   it('deletes nothing and releases both fences when provider drain fails', async () => {

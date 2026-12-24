@@ -39,6 +39,7 @@ const {
 } = require('@librechat/api');
 const getLogStores = require('~/cache/getLogStores');
 const { getAppConfig } = require('~/server/services/Config');
+const { deleteVectors } = require('~/server/services/Files/VectorDB/crud');
 const { askQuestion, silentExit } = require('./helpers');
 const connect = require('./connect');
 
@@ -123,6 +124,9 @@ async function gracefulExit(code = 0) {
   let deletionFence;
   let scheduleSuspensionToken;
   let userDeleted = false;
+  const keptFileIds = [];
+  const clearedFileIds = [];
+  let remainingSearchData = 0;
 
   try {
     deletionFence = new Date();
@@ -198,7 +202,49 @@ async function gracefulExit(code = 0) {
 
     const deletionAppConfig = await getAppConfig({ baseOnly: true });
 
-    // 5) Build and run deletion tasks
+    // 5) Search data goes first: only the file records list where it lives. That is the
+    // user's own files in every namespace, and other people's files embedded under the
+    // user's agents. A file whose search data could not be removed keeps its record, so a
+    // later cleanup can still find it.
+    const agentIds = await runAsSystem(() => Agent.distinct('id', { author: uid }));
+    const embeddedFiles = await runAsSystem(() =>
+      File.find({
+        embedded: true,
+        $or: [{ user: uid }, { 'metadata.embeddedEntities': { $in: agentIds } }],
+      }).lean(),
+    );
+    for (const file of embeddedFiles) {
+      const isOwnFile = String(file.user) === uid;
+      const entityIds = isOwnFile
+        ? [undefined]
+        : file.metadata.embeddedEntities.filter((entityId) => agentIds.includes(entityId));
+      try {
+        // Without the search service's address deleteVectors does nothing and says nothing.
+        if (!process.env.RAG_API_URL) {
+          throw new Error('RAG_API_URL is not set');
+        }
+        for (const entityId of entityIds) {
+          await runAsSystem(() => deleteVectors({ user: { id: uid } }, file, { entityId }));
+        }
+        if (isOwnFile) {
+          clearedFileIds.push(file.file_id);
+        }
+      } catch (error) {
+        console.error(`Search data of file ${file.file_id} remains:`, error.message);
+        remainingSearchData += 1;
+        if (isOwnFile) {
+          keptFileIds.push(file.file_id);
+        }
+      }
+    }
+    if (keptFileIds.length > 0) {
+      // A kept record must not stay searchable through other users' agents.
+      await runAsSystem(() =>
+        methods.removeAgentResourceFilesFromAllAgents({ file_ids: keptFileIds }),
+      );
+    }
+
+    // 6) Build and run deletion tasks
     const tasks = [
       Action.deleteMany({ user: uid }),
       Agent.deleteMany({ author: uid }),
@@ -208,7 +254,12 @@ async function gracefulExit(code = 0) {
       ConversationTag.deleteMany({ user: uid }),
       Conversation.deleteMany({ user: uid }),
       Message.deleteMany({ user: uid }),
-      File.deleteMany({ user: uid }),
+      // Only records with nothing left in search. A file embedded after the list above was
+      // read keeps its record too.
+      File.deleteMany({
+        user: uid,
+        $or: [{ embedded: { $ne: true } }, { file_id: { $in: clearedFileIds } }],
+      }),
       Key.deleteMany({ userId: uid }),
       MemoryEntry.deleteMany({ userId: uid }),
       PluginAuth.deleteMany({ userId: uid }),
@@ -227,12 +278,22 @@ async function gracefulExit(code = 0) {
     }
 
     await Promise.all(tasks);
+    const lateFileIds = await File.distinct('file_id', {
+      user: uid,
+      file_id: { $nin: keptFileIds },
+    });
+    if (lateFileIds.length > 0) {
+      remainingSearchData += lateFileIds.length;
+      await runAsSystem(() =>
+        methods.removeAgentResourceFilesFromAllAgents({ file_ids: lateFileIds }),
+      );
+    }
     await runAsSystem(() => methods.deleteSchedulesByUser(uid));
 
-    // 6) Remove user from all groups
+    // 7) Remove user from all groups
     await Group.updateMany({ memberIds: uid }, { $pullAll: { memberIds: [uid] } });
 
-    // 7) Finally delete the user document itself
+    // 8) Finally delete the user document itself
     const deletedUser = await runAsSystem(() => methods.deleteUserById(uid));
     if (deletedUser.deletedCount !== 1) {
       throw new Error('User disappeared before account deletion could commit');
@@ -287,7 +348,13 @@ async function gracefulExit(code = 0) {
     }
   }
 
-  console.green(`✔ Successfully deleted user ${email} and all associated data.`);
+  if (remainingSearchData > 0) {
+    console.yellow(
+      `⚠️ Deleted user ${email}, but the search data of ${remainingSearchData} file(s) could not be removed. Their file records were kept so it can be cleaned up later.`,
+    );
+  } else {
+    console.green(`✔ Successfully deleted user ${email} and all associated data.`);
+  }
   if (!deleteTx) {
     console.yellow('⚠️ Transaction history was retained.');
   }

@@ -9,6 +9,7 @@ const mockDeleteUserKey = jest.fn();
 const mockDeleteConvos = jest.fn();
 const mockDeleteFiles = jest.fn();
 const mockGetFiles = jest.fn();
+const mockRemoveAgentResourceFilesFromAllAgents = jest.fn();
 const mockUpdateUserPlugins = jest.fn();
 const mockUpdateUser = jest.fn();
 const mockFindToken = jest.fn();
@@ -36,7 +37,7 @@ const mockDeleteSchedulesByUser = jest.fn();
 const mockRevokeUserCodeEnvironmentWorkers = jest.fn();
 
 jest.mock('@librechat/data-schemas', () => ({
-  logger: { error: jest.fn(), info: jest.fn() },
+  logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
   webSearchKeys: [],
 }));
 
@@ -95,6 +96,8 @@ jest.mock('~/models', () => ({
   updateUser: (...args) => mockUpdateUser(...args),
   findToken: (...args) => mockFindToken(...args),
   getFiles: (...args) => mockGetFiles(...args),
+  removeAgentResourceFilesFromAllAgents: (...args) =>
+    mockRemoveAgentResourceFilesFromAllAgents(...args),
   deleteToolCalls: (...args) => mockDeleteToolCalls(...args),
   deleteUserAgents: (...args) => mockDeleteUserAgents(...args),
   deleteUserPrompts: (...args) => mockDeleteUserPrompts(...args),
@@ -457,5 +460,43 @@ describe('deleteUserController - 2FA enforcement', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.send).toHaveBeenCalledWith({ message: 'User deleted' });
     expect(mockDeleteMessages).toHaveBeenCalled();
+  });
+});
+
+describe('deleteUserController - file records whose vectors could not be removed', () => {
+  it('deletes every file record when all vector deletes succeed', async () => {
+    const req = { user: { id: 'user1', _id: 'user1', email: 'a@b.com' }, body: {} };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+
+    await deleteUserController(req, createRes());
+
+    expect(mockDeleteFiles).toHaveBeenCalledWith(null, 'user1');
+  });
+
+  it('keeps the records of files whose vectors could not be removed', async () => {
+    const req = { user: { id: 'user1', _id: 'user1', email: 'a@b.com' }, body: {} };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+    mockGetFiles.mockResolvedValue([{ file_id: 'kept' }, { file_id: 'gone' }]);
+    mockProcessDeleteRequest.mockResolvedValue({ deletedFileIds: [], failedFileIds: ['kept'] });
+
+    const res = createRes();
+    await deleteUserController(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(mockDeleteFiles).toHaveBeenCalledWith(['gone']);
+    expect(mockDeleteFiles).not.toHaveBeenCalledWith(null, 'user1');
+    expect(mockRemoveAgentResourceFilesFromAllAgents).toHaveBeenCalledWith({ file_ids: ['kept'] });
+  });
+
+  it('keeps every record when the file deletion step itself fails', async () => {
+    const req = { user: { id: 'user1', _id: 'user1', email: 'a@b.com' }, body: {} };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+    mockGetFiles.mockResolvedValue([{ file_id: 'a' }, { file_id: 'b' }]);
+    mockProcessDeleteRequest.mockRejectedValue(new Error('db down'));
+
+    await deleteUserController(req, createRes());
+
+    expect(mockDeleteFiles).not.toHaveBeenCalledWith(null, 'user1');
+    expect(mockDeleteFiles).toHaveBeenCalledWith([]);
   });
 });
