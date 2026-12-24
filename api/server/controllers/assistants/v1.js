@@ -14,6 +14,7 @@ const {
   deleteFileByFilter,
   updateAssistantDoc,
   getAssistants,
+  getAssistant,
   getRoleByName,
 } = require('~/models');
 const { uploadImageBuffer, filterFile } = require('~/server/services/Files/process');
@@ -449,6 +450,9 @@ const uploadAssistantAvatar = async (req, res) => {
       avatar_source: appConfig.fileStrategy,
     };
 
+    /* An existing record keeps its owner: whoever may edit the avatar does not become it. */
+    const existingDoc = await getAssistant({ assistantId: assistant_id });
+
     const promises = [];
     promises.push(
       updateAssistantDoc(
@@ -458,7 +462,7 @@ const uploadAssistantAvatar = async (req, res) => {
             filepath: image.filepath,
             source: appConfig.fileStrategy,
           },
-          user: req.user.id,
+          user: existingDoc?.user ?? req.user.id,
           endpoint,
         },
       ),

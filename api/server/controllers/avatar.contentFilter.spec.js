@@ -23,6 +23,7 @@ jest.mock('~/models', () => ({
   deleteFileByFilter: jest.fn(),
   updateAssistantDoc: jest.fn(),
   getAssistants: jest.fn(),
+  getAssistant: jest.fn(),
 }));
 jest.mock('~/server/services/Files/strategies', () => ({
   getStrategyFunctions: jest.fn(),
@@ -231,5 +232,33 @@ describe('entity avatar filename content filtering', () => {
     expect(res.status).toHaveBeenCalledWith(500);
     expect(uploadImageBuffer).not.toHaveBeenCalled();
     expect(db.updateAssistantDoc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['keeps the recorded owner', { user: 'owner-1' }, 'owner-1'],
+    ['records the caller when no record exists', null, 'user-1'],
+  ])('%s when an assistant avatar changes', async (_name, existingDoc, expectedUser) => {
+    inspectContent.mockReturnValueOnce(null);
+    getOpenAIClient.mockResolvedValueOnce({
+      openai: {
+        beta: {
+          assistants: {
+            retrieve: jest.fn().mockResolvedValue({ metadata: {} }),
+            update: jest.fn().mockResolvedValue({}),
+          },
+        },
+      },
+    });
+    uploadImageBuffer.mockResolvedValueOnce({ filepath: '/images/new.png' });
+    db.getAssistant.mockResolvedValueOnce(existingDoc);
+    const res = createResponse();
+
+    await uploadAssistantAvatar(createRequest({ assistant_id: 'assistant-1' }), res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(db.updateAssistantDoc).toHaveBeenCalledWith(
+      { assistantId: 'assistant-1' },
+      expect.objectContaining({ user: expectedUser }),
+    );
   });
 });
