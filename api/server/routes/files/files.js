@@ -219,14 +219,14 @@ router.delete('/', fileUploadIpLimiter, fileUploadUserLimiter, async (req, res) 
 
     /** @type {MongoFile[]} */
     const files = _files.filter((file) => {
-      if (!file.file_id) {
+      if (!file.file_id || typeof file.file_id !== 'string') {
         return false;
       }
       if (!file.filepath) {
         return false;
       }
 
-      if (/^(file|assistant)-/.test(file.file_id)) {
+      if (/^(file|assistant)-[\w-]+$/.test(file.file_id)) {
         return true;
       }
 
@@ -244,11 +244,11 @@ router.delete('/', fileUploadIpLimiter, fileUploadUserLimiter, async (req, res) 
     /* Every branch below hands `assistant_id` to the delete pass, which unlinks from that
      * assistant and rewrites its tools, so it must be the caller's own. */
     if (req.body.assistant_id) {
-      const ownedAssistant = await db.getAssistant({
-        assistantId: req.body.assistant_id,
-        user: req.user.id,
-      });
-      if (ownedAssistant == null) {
+      /* A list would match on any of its entries, so one owned id would vouch for the others. */
+      const ownedAssistant =
+        typeof req.body.assistant_id === 'string' &&
+        (await db.getAssistant({ assistantId: req.body.assistant_id, user: req.user.id }));
+      if (!ownedAssistant) {
         return res.status(403).json({ message: 'You can only change assistants you own' });
       }
     }

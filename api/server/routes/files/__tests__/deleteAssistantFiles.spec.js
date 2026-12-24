@@ -73,6 +73,7 @@ const unrecordedFile = { file_id: 'file-abc', filepath: 'https://x', source: 'op
 
 describe('DELETE /files for files with no record, on an assistant', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     mockGetFiles.mockResolvedValue([]);
     mockProcessDeleteRequest.mockResolvedValue({ deletedFileIds: [], failedFileIds: [] });
   });
@@ -128,6 +129,29 @@ describe('DELETE /files for files with no record, on an assistant', () => {
     expect(res.status).toBe(403);
     expect(mockProcessDeleteRequest).not.toHaveBeenCalled();
   });
+
+  it("refuses a list that names someone else's assistant next to one the caller owns", async () => {
+    mockGetAssistant.mockResolvedValue({ assistant_id: 'asst_mine', user: 'user-1' });
+    const res = await request(app)
+      .delete('/files')
+      .send({ files: [unrecordedFile], assistant_id: ['asst_mine', 'asst_other'] });
+    expect(res.status).toBe(403);
+    expect(mockProcessDeleteRequest).not.toHaveBeenCalled();
+  });
+
+  it.each([['file-x/../../../files/file-1'], [['file-1']]])(
+    'drops %j, which is no plain provider file id',
+    async (file_id) => {
+      mockGetAssistant.mockResolvedValue({ assistant_id: 'asst_mine', user: 'user-1' });
+      await request(app)
+        .delete('/files')
+        .send({
+          assistant_id: 'asst_mine',
+          files: [{ file_id, filepath: 'azureAssistants', source: 'azure' }],
+        });
+      expect(mockProcessDeleteRequest).not.toHaveBeenCalled();
+    },
+  );
 
   it('unlinks from an assistant the caller owns', async () => {
     mockGetAssistant.mockResolvedValue({
