@@ -7,6 +7,7 @@ const mockLogger = {
 const mockCreate = jest.fn();
 const mockGetOpenAIClient = jest.fn();
 const mockUpdateAssistantDoc = jest.fn();
+const mockUpdate = jest.fn();
 
 jest.mock('@librechat/data-schemas', () => ({ logger: mockLogger }));
 jest.mock('@librechat/api', () => ({
@@ -50,21 +51,48 @@ jest.mock('~/app/clients/tools', () => ({
   isAgentsOnlyTool: jest.fn((tool) => typeof tool === 'object'),
 }));
 
-const controllers = [require('./v1').createAssistant, require('./v2').createAssistant];
+const controllers = [[require('./v1')], [require('./v2')]];
 
-describe.each(controllers)('assistant create logging', (createAssistant) => {
+describe.each(controllers)('assistant writes', ({ createAssistant, patchAssistant }) => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockCreate.mockImplementation(async (data) => ({ id: 'assistant-1', ...data }));
     mockGetOpenAIClient.mockResolvedValue({
       openai: {
         locals: {},
-        beta: { assistants: { create: mockCreate } },
+        beta: { assistants: { create: mockCreate, update: mockUpdate } },
       },
     });
     mockUpdateAssistantDoc.mockResolvedValue({
       conversation_starters: ['PRIVATE-SENTINEL'],
     });
+  });
+
+  it('takes neither provider file ids nor the author from the request', async () => {
+    const createRequest = () => ({
+      user: { id: 'user-1' },
+      params: { id: 'assistant-1' },
+      body: {
+        endpoint: 'assistants',
+        name: 'Mine',
+        tools: [],
+        file_ids: ['file-of-someone-else'],
+        tool_resources: { code_interpreter: { file_ids: ['file-of-someone-else'] } },
+        metadata: { author: 'user-2', avatar: '/images/user-2/a.png', avatar_source: 'local' },
+      },
+    });
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+    mockUpdate.mockResolvedValue({});
+
+    await createAssistant(createRequest(), res);
+    await patchAssistant(createRequest(), res);
+
+    expect(mockCreate).toHaveBeenCalledWith({
+      name: 'Mine',
+      tools: [],
+      metadata: { author: 'user-1', endpoint: 'assistants' },
+    });
+    expect(mockUpdate).toHaveBeenCalledWith('assistant-1', { name: 'Mine', tools: [] });
   });
 
   it('does not log submitted assistant content or tool names', async () => {

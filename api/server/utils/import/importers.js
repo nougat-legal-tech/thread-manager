@@ -300,7 +300,9 @@ async function importLibreChatConvo(
   try {
     /** @type {ImportBatchBuilder} */
     const importBatchBuilder = builderFactory(requestUserId);
-    const options = jsonData.options || {};
+    /* Assistants chat resends a conversation's file ids to the provider, where every user's files
+     * share one account, so an uploaded export may not set them. */
+    const { file_ids: _file_ids, ...options } = jsonData.options || {};
 
     /* Endpoint configuration */
     let endpoint = jsonData.endpoint ?? options.endpoint ?? EModelEndpoint.openAI;

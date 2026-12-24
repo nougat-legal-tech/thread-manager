@@ -1219,6 +1219,19 @@ describe('importLibreChatConvo', () => {
     expect(importBatchBuilder.saveBatch).toHaveBeenCalled();
   });
 
+  it('does not take provider file ids from the imported conversation', async () => {
+    mockGetEndpointsConfig.mockResolvedValue({ [EModelEndpoint.azureOpenAI]: {} });
+    const importBatchBuilder = new ImportBatchBuilder('user-123');
+    const jsonData = {
+      ...jsonDataNonRecursiveBranches,
+      options: { ...jsonDataNonRecursiveBranches.options, file_ids: ['file-of-someone-else'] },
+    };
+
+    await getImporter(jsonData)(jsonData, 'user-123', () => importBatchBuilder);
+
+    expect(importBatchBuilder.conversations[0]).not.toHaveProperty('file_ids');
+  });
+
   it('should retain properties from the original conversation as well as new settings', async () => {
     mockGetEndpointsConfig.mockResolvedValue({
       [EModelEndpoint.azureOpenAI]: {},

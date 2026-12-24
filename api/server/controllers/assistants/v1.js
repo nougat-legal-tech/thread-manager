@@ -44,6 +44,9 @@ const createAssistant = async (req, res) => {
       endpoint,
       conversation_starters,
       append_current_datetime,
+      /* Provider ids name files of every user, so files only attach through the upload route. */
+      file_ids: _file_ids,
+      tool_resources: _tool_resources,
       ...assistantData
     } = req.body;
     delete assistantData.conversation_starters;
@@ -190,6 +193,11 @@ const patchAssistant = async (req, res) => {
       endpoint: _e,
       conversation_starters,
       append_current_datetime,
+      /* Provider ids name files of every user, so files only attach through the upload route.
+       * The metadata holds the author and the path of the avatar file, which are ours to set. */
+      file_ids: _file_ids,
+      tool_resources: _tool_resources,
+      metadata: _metadata,
       ...updateData
     } = req.body;
 
