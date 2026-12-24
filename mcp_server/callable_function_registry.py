@@ -1306,7 +1306,12 @@ def _configured_connector_scopes(setting_name: str) -> list[str]:
     # Keep the callable catalog aligned with the scopes used by each connector's
     # OAuth configuration. These fields describe requirements; the connector
     # APIs still enforce connection state and provider authorization at runtime.
-    from django.conf import settings
+    try:
+        from django.conf import settings
+    except ModuleNotFoundError:
+        # The chatbot MCP sidecar imports this file without Django. It never
+        # calls a connector itself, so the scopes stay unlisted there.
+        return []
 
     return [str(scope) for scope in (getattr(settings, setting_name, ()) or ())]
 
