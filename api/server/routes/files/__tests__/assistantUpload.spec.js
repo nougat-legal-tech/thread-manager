@@ -83,11 +83,7 @@ describe('POST /files attaching a file to an assistant', () => {
 
     const { req, res } = await upload();
 
-    expect(mockValidateAuthor).toHaveBeenCalledWith({
-      req,
-      openai: mockOpenAI,
-      overrideAssistantId: 'asst_1',
-    });
+    expect(mockValidateAuthor).toHaveBeenCalledWith({ req, overrideAssistantId: 'asst_1' });
     expect(res.status).toHaveBeenCalledWith(500);
     expect(mockProcessFileUpload).not.toHaveBeenCalled();
   });

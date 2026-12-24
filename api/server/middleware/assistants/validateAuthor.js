@@ -3,28 +3,28 @@ const { hasCapability } = require('~/server/middleware/roles/capabilities');
 const { getAssistant } = require('~/models');
 
 /**
- * Checks if the assistant is supported or excluded
+ * Throws unless the caller may use and change the assistant: its recorded owner, or an
+ * assistants admin of the same tenant.
+ *
+ * Every user's assistants sit in one provider account, so this holds whatever the endpoint
+ * configuration says. Only our own record names the owner. An assistant without one is left
+ * to admins that belong to no tenant.
  * @param {object} params
  * @param {object} params.req - Express Request
  * @param {object} params.req.body - The request payload.
- * @param {string} params.overrideEndpoint - The override endpoint
- * @param {string} params.overrideAssistantId - The override assistant ID
- * @param {OpenAIClient} params.openai - OpenAI API Client
+ * @param {string} [params.overrideAssistantId] - The override assistant ID
  * @returns {Promise<void>}
  */
-const validateAuthor = async ({ req, openai, overrideEndpoint, overrideAssistantId }) => {
-  const endpoint = overrideEndpoint ?? req.body?.endpoint ?? req.query.endpoint;
+const validateAuthor = async ({ req, overrideAssistantId }) => {
   const assistant_id =
     overrideAssistantId ?? req.params.id ?? req.body?.assistant_id ?? req.query.assistant_id;
 
-  const appConfig = req.config;
-  /** @type {Partial<TAssistantEndpoint>} */
-  const assistantsConfig = appConfig.endpoints?.[endpoint];
-  if (!assistantsConfig) {
-    return;
+  /* A list would match on any of its entries, so one owned id would vouch for the others. */
+  if (typeof assistant_id !== 'string' || !assistant_id) {
+    throw new Error('A single assistant ID is required.');
   }
 
-  if (!assistantsConfig.privateAssistants) {
+  if (await getAssistant({ assistantId: assistant_id, user: req.user.id })) {
     return;
   }
 
@@ -36,18 +36,15 @@ const validateAuthor = async ({ req, openai, overrideEndpoint, overrideAssistant
   }
 
   if (canManageAssistants) {
-    logger.debug(`[validateAuthor] MANAGE_ASSISTANTS bypass for user ${req.user.id}`);
-    return;
+    const { tenantId } = req.user;
+    const assistantDoc = tenantId ? await getAssistant({ assistantId: assistant_id }) : null;
+    if (!tenantId || assistantDoc?.tenantId === tenantId) {
+      logger.debug(`[validateAuthor] MANAGE_ASSISTANTS bypass for user ${req.user.id}`);
+      return;
+    }
   }
 
-  const assistantDoc = await getAssistant({ assistantId: assistant_id, user: req.user.id });
-  if (assistantDoc) {
-    return;
-  }
-  const assistant = await openai.beta.assistants.retrieve(assistant_id);
-  if (req.user.id !== assistant?.metadata?.author) {
-    throw new Error(`Assistant ${assistant_id} is not authored by the user.`);
-  }
+  throw new Error(`Assistant ${assistant_id} is not authored by the user.`);
 };
 
 module.exports = validateAuthor;

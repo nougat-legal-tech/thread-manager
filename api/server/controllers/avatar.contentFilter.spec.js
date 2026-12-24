@@ -215,8 +215,7 @@ describe('entity avatar filename content filtering', () => {
 
   it('checks authorship of the assistant in the address, not one named in the body', async () => {
     inspectContent.mockReturnValueOnce(null);
-    const openai = {};
-    getOpenAIClient.mockResolvedValueOnce({ openai });
+    getOpenAIClient.mockResolvedValueOnce({ openai: {} });
     validateAuthor.mockRejectedValueOnce(new Error('not authored by the user'));
     const req = createRequest({ assistant_id: 'assistant-1' });
     req.body = { assistant_id: 'my-assistant' };
@@ -224,11 +223,7 @@ describe('entity avatar filename content filtering', () => {
 
     await uploadAssistantAvatar(req, res);
 
-    expect(validateAuthor).toHaveBeenCalledWith({
-      req,
-      openai,
-      overrideAssistantId: 'assistant-1',
-    });
+    expect(validateAuthor).toHaveBeenCalledWith({ req, overrideAssistantId: 'assistant-1' });
     expect(res.status).toHaveBeenCalledWith(500);
     expect(uploadImageBuffer).not.toHaveBeenCalled();
     expect(db.updateAssistantDoc).not.toHaveBeenCalled();

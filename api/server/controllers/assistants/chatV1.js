@@ -335,7 +335,7 @@ const chatV1 = async (req, res) => {
     });
 
     openai = _openai;
-    await validateAuthor({ req, openai });
+    await validateAuthor({ req });
     let persistedAssistant;
     try {
       persistedAssistant = await preflightAssistantRunContent({

@@ -161,7 +161,7 @@ const retrieveAssistant = async (req, res) => {
   try {
     /* NOTE: not actually being used right now */
     const { openai } = await getOpenAIClient({ req, res });
-    await validateAuthor({ req, openai });
+    await validateAuthor({ req });
     const assistant_id = req.params.id;
     const assistant = await openai.beta.assistants.retrieve(assistant_id);
     res.json(assistant);
@@ -183,7 +183,7 @@ const retrieveAssistant = async (req, res) => {
 const patchAssistant = async (req, res) => {
   try {
     const { openai } = await getOpenAIClient({ req, res });
-    await validateAuthor({ req, openai });
+    await validateAuthor({ req });
 
     const assistant_id = req.params.id;
     const {
@@ -285,7 +285,7 @@ const patchAssistant = async (req, res) => {
 const deleteAssistant = async (req, res) => {
   try {
     const { openai } = await getOpenAIClient({ req, res });
-    await validateAuthor({ req, openai });
+    await validateAuthor({ req });
 
     const assistant_id = req.params.id;
     const deletionStatus = await openai.beta.assistants.delete(assistant_id);
@@ -320,12 +320,11 @@ const listAssistants = async (req, res) => {
  * Filter assistants based on configuration.
  *
  * @param {object} params - The parameters object.
- * @param {string} params.userId -  The user ID to filter private assistants.
- * @param {AssistantDocument[]} params.assistants - The list of assistants to filter.
+ * @param {AssistantDocument[]} params.documents - The caller's own assistants.
  * @param {Partial<TAssistantEndpoint>} [params.assistantsConfig] -  The assistant configuration.
  * @returns {AssistantDocument[]} - The filtered list of assistants.
  */
-function filterAssistantDocs({ documents, userId, assistantsConfig = {} }) {
+function filterAssistantDocs({ documents, assistantsConfig = {} }) {
   const { supportedIds, excludedIds, privateAssistants } = assistantsConfig;
   const removeUserId = (doc) => {
     const { user: _u, ...document } = doc;
@@ -333,7 +332,7 @@ function filterAssistantDocs({ documents, userId, assistantsConfig = {} }) {
   };
 
   if (privateAssistants) {
-    return documents.filter((doc) => userId === doc.user.toString()).map(removeUserId);
+    return documents.map(removeUserId);
   } else if (supportedIds?.length) {
     return documents.filter((doc) => supportedIds.includes(doc.assistant_id)).map(removeUserId);
   } else if (excludedIds?.length) {
@@ -353,7 +352,7 @@ const getAssistantDocuments = async (req, res) => {
     const endpoint = req.query?.endpoint;
     const assistantsConfig = appConfig.endpoints?.[endpoint];
     const documents = await getAssistants(
-      {},
+      { user: req.user.id },
       {
         user: 1,
         assistant_id: 1,
@@ -366,7 +365,6 @@ const getAssistantDocuments = async (req, res) => {
 
     const docs = filterAssistantDocs({
       documents,
-      userId: req.user.id,
       assistantsConfig,
     });
     res.json(docs);
@@ -410,7 +408,7 @@ const uploadAssistantAvatar = async (req, res) => {
     }
 
     const { openai } = await getOpenAIClient({ req, res });
-    await validateAuthor({ req, openai, overrideAssistantId: assistant_id });
+    await validateAuthor({ req, overrideAssistantId: assistant_id });
 
     const buffer = await fs.readFile(req.file.path);
     const image = await uploadImageBuffer({

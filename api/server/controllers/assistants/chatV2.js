@@ -206,7 +206,7 @@ const chatV2 = async (req, res) => {
     });
 
     openai = _openai;
-    await validateAuthor({ req, openai });
+    await validateAuthor({ req });
     try {
       await preflightAssistantRunContent({
         onTraversalFailure: reportLocatorTraversalFailure,

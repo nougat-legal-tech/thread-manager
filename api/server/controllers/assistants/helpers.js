@@ -10,6 +10,7 @@ const {
 const { initializeClient } = require('~/server/services/Endpoints/assistants');
 const { hasCapability } = require('~/server/middleware/roles/capabilities');
 const { getEndpointsConfig } = require('~/server/services/Config');
+const { getAssistants } = require('~/models');
 
 /**
  * @param {ServerRequest} req
@@ -237,7 +238,7 @@ const fetchAssistants = async ({ req, res, overrideEndpoint }) => {
     body = await listAssistantsForAzure({ req, res, version, azureConfig, query });
   }
 
-  if (!appConfig.endpoints?.[endpoint]) {
+  if (!body) {
     return body;
   }
 
@@ -248,32 +249,45 @@ const fetchAssistants = async ({ req, res, overrideEndpoint }) => {
     logger.warn(`[fetchAssistants] capability check failed, denying bypass: ${err.message}`);
   }
 
-  if (canManageAssistants) {
+  const { id: userId, tenantId } = req.user;
+  if (canManageAssistants && !tenantId) {
     logger.debug(`[fetchAssistants] MANAGE_ASSISTANTS bypass for user ${req.user.id}`);
     return body;
   }
 
-  body.data = filterAssistants({
-    userId: req.user.id,
-    assistants: body.data,
-    assistantsConfig: appConfig.endpoints?.[endpoint],
+  /* The provider lists every user's assistants, so only those our records give to the caller,
+   * or to the tenant of an admin, may leave here. */
+  const records = await getAssistants(canManageAssistants ? {} : { user: userId }, {
+    assistant_id: 1,
+    tenantId: 1,
   });
-  return body;
+  const visibleIds = new Set(
+    records
+      .filter((record) => !canManageAssistants || record.tenantId === tenantId)
+      .map((record) => record.assistant_id),
+  );
+  const visible = body.data.filter((assistant) => visibleIds.has(assistant.id));
+  const data = canManageAssistants
+    ? visible
+    : filterAssistants({
+        assistants: visible,
+        assistantsConfig: appConfig.endpoints?.[endpoint],
+      });
+  return { ...body, data, first_id: data[0]?.id, last_id: data[data.length - 1]?.id };
 };
 
 /**
  * Filter assistants based on configuration.
  *
  * @param {object} params - The parameters object.
- * @param {string} params.userId -  The user ID to filter private assistants.
- * @param {Assistant[]} params.assistants - The list of assistants to filter.
- * @param {Partial<TAssistantEndpoint>} params.assistantsConfig -  The assistant configuration.
+ * @param {Assistant[]} params.assistants - The caller's own assistants.
+ * @param {Partial<TAssistantEndpoint>} [params.assistantsConfig] -  The assistant configuration.
  * @returns {Assistant[]} - The filtered list of assistants.
  */
-function filterAssistants({ assistants, userId, assistantsConfig }) {
+function filterAssistants({ assistants, assistantsConfig = {} }) {
   const { supportedIds, excludedIds, privateAssistants } = assistantsConfig;
   if (privateAssistants) {
-    return assistants.filter((assistant) => userId === assistant.metadata?.author);
+    return assistants;
   } else if (supportedIds?.length) {
     return assistants.filter((assistant) => supportedIds.includes(assistant.id));
   } else if (excludedIds?.length) {

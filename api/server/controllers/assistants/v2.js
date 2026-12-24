@@ -144,7 +144,7 @@ const createAssistant = async (req, res) => {
  * @returns {Promise<Assistant>} The updated assistant.
  */
 const updateAssistant = async ({ req, openai, assistant_id, updateData }) => {
-  await validateAuthor({ req, openai });
+  await validateAuthor({ req, overrideAssistantId: assistant_id });
   const tools = [];
   let conversation_starters = null;
 

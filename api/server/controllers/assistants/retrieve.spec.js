@@ -1,4 +1,5 @@
 const mockGetAssistant = jest.fn();
+const mockGetAssistants = jest.fn();
 const mockRetrieve = jest.fn();
 
 jest.mock('@librechat/data-schemas', () => ({
@@ -7,7 +8,10 @@ jest.mock('@librechat/data-schemas', () => ({
 }));
 jest.mock('@librechat/api', () => ({}));
 jest.mock('librechat-data-provider', () => ({ FileContext: {} }));
-jest.mock('~/models', () => ({ getAssistant: (...args) => mockGetAssistant(...args) }));
+jest.mock('~/models', () => ({
+  getAssistant: (...args) => mockGetAssistant(...args),
+  getAssistants: (...args) => mockGetAssistants(...args),
+}));
 jest.mock('~/server/middleware/roles/capabilities', () => ({
   hasCapability: async () => false,
 }));
@@ -22,18 +26,22 @@ jest.mock('./helpers', () => ({
   })),
 }));
 
-const { retrieveAssistant } = require('./v1');
+const { retrieveAssistant, getAssistantDocuments } = require('./v1');
 
-describe('retrieveAssistant with privateAssistants on', () => {
-  const run = async () => {
+describe.each([
+  ['on', { assistants: { privateAssistants: true } }],
+  ['off', { assistants: { privateAssistants: false } }],
+  ['not configured', {}],
+])('reading assistants with privateAssistants %s', (_setting, endpoints) => {
+  const run = async (controller) => {
     const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
     /* A GET carries no body, so express leaves `req.body` undefined. */
-    await retrieveAssistant(
+    await controller(
       {
         user: { id: 'user-1' },
         params: { id: 'asst_1' },
         query: { endpoint: 'assistants' },
-        config: { endpoints: { assistants: { privateAssistants: true } } },
+        config: { endpoints },
       },
       res,
     );
@@ -52,7 +60,7 @@ describe('retrieveAssistant with privateAssistants on', () => {
       metadata: { author: 'user-2' },
     });
 
-    const res = await run();
+    const res = await run(retrieveAssistant);
 
     expect(res.status).toHaveBeenCalledWith(500);
     expect(JSON.stringify(res.json.mock.calls)).not.toContain('private');
@@ -63,8 +71,17 @@ describe('retrieveAssistant with privateAssistants on', () => {
     mockGetAssistant.mockResolvedValue({ user: 'user-1' });
     mockRetrieve.mockResolvedValue(assistant);
 
-    const res = await run();
+    const res = await run(retrieveAssistant);
 
     expect(res.json).toHaveBeenCalledWith(assistant);
+  });
+
+  it("asks only for the caller's own assistant documents", async () => {
+    mockGetAssistants.mockResolvedValue([{ user: 'user-1', assistant_id: 'asst_1' }]);
+
+    const res = await run(getAssistantDocuments);
+
+    expect(mockGetAssistants).toHaveBeenCalledWith({ user: 'user-1' }, expect.anything());
+    expect(res.json).toHaveBeenCalledWith([{ assistant_id: 'asst_1' }]);
   });
 });

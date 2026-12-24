@@ -844,7 +844,7 @@ const assertLegacyAssistantUploadAllowed = async (req, res, metadata) => {
   }
 
   const { openai } = await getOpenAIClient({ req });
-  await validateAuthor({ req, openai, overrideAssistantId: metadata.assistant_id });
+  await validateAuthor({ req, overrideAssistantId: metadata.assistant_id });
   const assistant = await openai.beta.assistants.retrieve(metadata.assistant_id);
   const isNativeToolPermitted = await resolveAssistantToolPermissions({
     req,
