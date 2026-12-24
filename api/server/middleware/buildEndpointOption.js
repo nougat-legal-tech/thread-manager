@@ -181,10 +181,15 @@ async function buildEndpointOption(req, res, next) {
     req.body.endpointOption = await builder(endpoint, parsedBody, endpointType);
 
     if (req.body.files && !isAgents) {
-      req.body.endpointOption.attachments = updateFilesUsage(req.body.files, undefined, {
+      const attachments = await updateFilesUsage(req.body.files, undefined, {
         user: req.user.id,
         tenantId: req.user.tenantId,
       });
+      /* The assistants chat sends these ids to the provider as given, and every user's
+       * files share one account there, so only the caller's own may stay in the request. */
+      const ownedIds = new Set(attachments.map((file) => file.file_id));
+      req.body.files = req.body.files.filter((file) => ownedIds.has(file.file_id));
+      req.body.endpointOption.attachments = attachments;
     }
 
     next();

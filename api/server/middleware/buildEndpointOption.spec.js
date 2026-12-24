@@ -674,16 +674,17 @@ describe('buildEndpointOption - defaultParamsEndpoint parsing', () => {
     expect(handleError).toHaveBeenCalledWith(res, { text: 'Error parsing conversation' });
   });
 
-  it('should scope non-agent chat attachment usage updates to the authenticated user', async () => {
-    const attachments = Promise.resolve([]);
-    updateFilesUsage.mockReturnValueOnce(attachments);
+  it("should keep only the authenticated user's files in a non-agent chat request", async () => {
+    const attachments = [{ file_id: 'own-file-id' }];
+    updateFilesUsage.mockResolvedValueOnce(attachments);
     mockGetEndpointsConfig.mockResolvedValue({});
 
+    const files = [{ file_id: 'forged-file-id' }, { file_id: 'own-file-id', type: 'text/plain' }];
     const req = createReq(
       {
         endpoint: EModelEndpoint.assistants,
         assistant_id: 'asst_123',
-        files: [{ file_id: 'forged-file-id' }],
+        files,
       },
       { modelSpecs: null },
     );
@@ -691,10 +692,11 @@ describe('buildEndpointOption - defaultParamsEndpoint parsing', () => {
 
     await buildEndpointOption(req, createRes(), jest.fn());
 
-    expect(updateFilesUsage).toHaveBeenCalledWith(req.body.files, undefined, {
+    expect(updateFilesUsage).toHaveBeenCalledWith(files, undefined, {
       user: 'user-1',
       tenantId: undefined,
     });
+    expect(req.body.files).toEqual([files[1]]);
     expect(req.body.endpointOption.attachments).toBe(attachments);
   });
 
