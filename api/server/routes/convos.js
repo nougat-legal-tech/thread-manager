@@ -466,6 +466,10 @@ router.delete('/', configMiddleware, async (req, res) => {
     /** @type {{ openai: OpenAI }} */
     const { openai } = await assistantClients[endpoint].initializeClient({ req, res });
     try {
+      const thread = await openai.beta.threads.retrieve(thread_id);
+      if (thread?.metadata?.user !== req.user.id) {
+        throw new Error('Thread does not belong to the user');
+      }
       const response = await openai.beta.threads.delete(thread_id);
       logger.debug('Deleted OpenAI thread:', response);
     } catch (error) {

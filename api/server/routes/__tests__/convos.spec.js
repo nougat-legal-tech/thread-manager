@@ -874,6 +874,33 @@ describe('Convos Routes', () => {
       );
     });
 
+    it.each([
+      ['keeps a provider thread that belongs to someone else', 'other-user', 0],
+      ['deletes the provider thread of the caller', 'test-user-123', 1],
+    ])('%s', async (_name, user, deletions) => {
+      const threads = {
+        retrieve: jest.fn().mockResolvedValue({ metadata: { user } }),
+        delete: jest.fn().mockResolvedValue({ deleted: true }),
+      };
+      const { initializeClient } = require('~/server/services/Endpoints/assistants');
+      initializeClient.mockResolvedValueOnce({ openai: { beta: { threads } } });
+      deleteConvos.mockResolvedValue({ deletedCount: 1, conversationIds: ['conversation-1'] });
+
+      const response = await request(app)
+        .delete('/api/convos')
+        .send({
+          arg: {
+            conversationId: 'conversation-1',
+            thread_id: 'thread-abc',
+            endpoint: 'assistants',
+          },
+        });
+
+      expect(response.status).toBe(201);
+      expect(threads.retrieve).toHaveBeenCalledWith('thread-abc');
+      expect(threads.delete).toHaveBeenCalledTimes(deletions);
+    });
+
     it('fences the owner when DELETE / is called without a conversation filter', async () => {
       deleteConvos.mockResolvedValue({ deletedCount: 3, conversationIds: ['a', 'b', 'c'] });
 
