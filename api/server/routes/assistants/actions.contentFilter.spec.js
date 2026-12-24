@@ -38,6 +38,14 @@ jest.mock(
     ),
 );
 
+const mockValidateAuthor = jest.fn();
+jest.mock(
+  '~/server/middleware/assistants/validateAuthor',
+  () =>
+    (...args) =>
+      mockValidateAuthor(...args),
+);
+
 const router = require('./actions');
 const db = require('~/models');
 const { CONTENT_TRAVERSAL_MAX_DEPTH } = require('@librechat/api');
@@ -375,5 +383,43 @@ describe('assistant action content filters', () => {
     );
     expect(mockAssistantUpdate).not.toHaveBeenCalled();
     expect(db.updateAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('assistant action authorship', () => {
+  const functions = [{ type: 'function', function: { name: 'lookup', parameters: {} } }];
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockEncryptMetadata.mockImplementation(async (metadata) => metadata);
+    mockDomainParser.mockResolvedValue('encoded');
+    mockGetOpenAIClient.mockResolvedValue({
+      openai: { beta: { assistants: { retrieve: jest.fn(), update: mockAssistantUpdate } } },
+    });
+    mockValidateAuthor.mockRejectedValueOnce(new Error('not authored by the user'));
+  });
+
+  it('does not add an action to an assistant the caller may not edit', async () => {
+    const response = await request(createApp())
+      .post('/assistant-id')
+      .send({ functions, metadata: { domain: 'example.test' }, assistant_id: 'my-assistant' });
+
+    expect(response.status).toBe(500);
+    expect(mockValidateAuthor).toHaveBeenCalledWith(
+      expect.objectContaining({ overrideAssistantId: 'assistant-id' }),
+    );
+    expect(mockAssistantUpdate).not.toHaveBeenCalled();
+    expect(db.updateAction).not.toHaveBeenCalled();
+  });
+
+  it('does not delete an action from an assistant the caller may not edit', async () => {
+    const response = await request(createApp()).delete('/assistant-id/action-1/gpt-4');
+
+    expect(response.status).toBe(500);
+    expect(mockValidateAuthor).toHaveBeenCalledWith(
+      expect.objectContaining({ overrideAssistantId: 'assistant-id' }),
+    );
+    expect(mockAssistantUpdate).not.toHaveBeenCalled();
+    expect(db.deleteAction).not.toHaveBeenCalled();
   });
 });
