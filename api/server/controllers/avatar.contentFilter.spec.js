@@ -78,6 +78,7 @@ const {
 const db = require('~/models');
 const { filterFile, uploadImageBuffer } = require('~/server/services/Files/process');
 const { getOpenAIClient } = require('./assistants/helpers');
+const validateAuthor = require('~/server/middleware/assistants/validateAuthor');
 const { uploadAgentAvatar } = require('./agents/v1');
 const { uploadAssistantAvatar } = require('./assistants/v1');
 
@@ -209,5 +210,26 @@ describe('entity avatar filename content filtering', () => {
     expect(readFileSpy).not.toHaveBeenCalled();
     expect(uploadImageBuffer).not.toHaveBeenCalled();
     expect(unlinkSpy).toHaveBeenCalledWith('/tmp/avatar.png');
+  });
+
+  it('checks authorship of the assistant in the address, not one named in the body', async () => {
+    inspectContent.mockReturnValueOnce(null);
+    const openai = {};
+    getOpenAIClient.mockResolvedValueOnce({ openai });
+    validateAuthor.mockRejectedValueOnce(new Error('not authored by the user'));
+    const req = createRequest({ assistant_id: 'assistant-1' });
+    req.body = { assistant_id: 'my-assistant' };
+    const res = createResponse();
+
+    await uploadAssistantAvatar(req, res);
+
+    expect(validateAuthor).toHaveBeenCalledWith({
+      req,
+      openai,
+      overrideAssistantId: 'assistant-1',
+    });
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(uploadImageBuffer).not.toHaveBeenCalled();
+    expect(db.updateAssistantDoc).not.toHaveBeenCalled();
   });
 });

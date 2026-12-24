@@ -408,7 +408,7 @@ const uploadAssistantAvatar = async (req, res) => {
     }
 
     const { openai } = await getOpenAIClient({ req, res });
-    await validateAuthor({ req, openai });
+    await validateAuthor({ req, openai, overrideAssistantId: assistant_id });
 
     const buffer = await fs.readFile(req.file.path);
     const image = await uploadImageBuffer({
