@@ -28,13 +28,6 @@ type ImageUser = {
   avatar?: string | null;
 };
 
-type AssistantConfig = {
-  endpoint: string;
-  privateAssistants?: boolean;
-  supportedIds?: string[];
-  excludedIds?: string[];
-};
-
 type ImagePath = {
   ownerId: string;
   filename: string;
@@ -42,19 +35,12 @@ type ImagePath = {
   agentId?: string;
 };
 
-type AssistantImageRecord = Pick<IAssistant, '_id' | 'assistant_id'> & {
-  endpoint?: string;
-};
-
 type ResolvedImageConfig = {
   secureImageLinks: boolean;
-  assistantEndpoints: AssistantConfig[];
 };
 
 type CookieAuthResult =
-  | { status: 'missing' }
-  | { status: 'invalid' }
-  | { status: 'authenticated'; userId: string };
+  { status: 'missing' } | { status: 'invalid' } | { status: 'authenticated'; userId: string };
 
 type OpenIdCookieAuthResult =
   | { status: 'invalid' }
@@ -74,10 +60,9 @@ export interface ImageAuthorizationDeps {
   getAssistant: (
     query: AssistantQuery,
     projection?: ProjectionType<IAssistant>,
-  ) => Promise<AssistantImageRecord | null>;
+  ) => Promise<Pick<IAssistant, '_id'> | null>;
   getImageConfig?: (params: { userId: string; user: ImageUser }) => Promise<{
     secureImageLinks?: boolean;
-    assistantEndpoints?: AssistantConfig[];
   }>;
   getUserPrincipals: (params: {
     userId: string;
@@ -99,7 +84,6 @@ export interface ImageAuthorizationDeps {
 
 export interface ImageAuthorizationOptions {
   secureImageLinks?: boolean;
-  assistantEndpoints?: AssistantConfig[];
 }
 
 type ImageRequest = Request & {
@@ -248,28 +232,6 @@ async function authenticateRequest(
   return session ? { status: 'authenticated', userId } : { status: 'invalid' };
 }
 
-function isSharedAssistant(assistant: AssistantImageRecord, configs: AssistantConfig[]): boolean {
-  let matchingConfigs: AssistantConfig[] = [];
-  if (assistant.endpoint) {
-    matchingConfigs = configs.filter((config) => config.endpoint === assistant.endpoint);
-  } else if (configs.length === 1) {
-    matchingConfigs = configs;
-  }
-
-  return matchingConfigs.some((config) => {
-    if (config.privateAssistants) {
-      return false;
-    }
-    if (config.supportedIds?.length) {
-      return config.supportedIds.includes(assistant.assistant_id);
-    }
-    if (config.excludedIds?.length) {
-      return !config.excludedIds.includes(assistant.assistant_id);
-    }
-    return true;
-  });
-}
-
 async function loadPrincipals(
   userId: string,
   user: ImageUser,
@@ -330,26 +292,22 @@ async function canViewAssistantAvatar(
   imagePath: ImagePath,
   viewerId: string | undefined,
   owner: ImageUser,
-  configs: AssistantConfig[],
   deps: ImageAuthorizationDeps,
 ): Promise<boolean> {
-  const assistant = await deps.getAssistant(
-    { avatarFilepath: getStoredPathCandidates(imagePath.canonicalPath) },
-    { _id: 1, assistant_id: 1, endpoint: 1 },
-  );
-  if (!assistant) {
+  if (!viewerId) {
     return false;
   }
-  if (!viewerId) {
+  const assistant = await deps.getAssistant(
+    { avatarFilepath: getStoredPathCandidates(imagePath.canonicalPath) },
+    { _id: 1 },
+  );
+  if (!assistant) {
     return false;
   }
 
   const viewer = await runAsSystem(() => deps.getUserById(viewerId, 'role tenantId idOnTheSource'));
   if (!viewer || viewer.tenantId !== owner.tenantId) {
     return false;
-  }
-  if (isSharedAssistant(assistant, configs)) {
-    return true;
   }
   const principals = await loadPrincipals(viewerId, viewer, deps);
   try {
@@ -371,20 +329,14 @@ async function resolveImageConfig(
   deps: ImageAuthorizationDeps,
 ): Promise<ResolvedImageConfig> {
   if (!deps.getImageConfig) {
-    return {
-      secureImageLinks: options.secureImageLinks !== false,
-      assistantEndpoints: options.assistantEndpoints ?? [],
-    };
+    return { secureImageLinks: options.secureImageLinks !== false };
   }
   try {
     const config = await deps.getImageConfig({ userId: ownerId, user: owner });
-    return {
-      secureImageLinks: config.secureImageLinks !== false,
-      assistantEndpoints: config.assistantEndpoints ?? [],
-    };
+    return { secureImageLinks: config.secureImageLinks !== false };
   } catch (error) {
     logger.warn('[imageAuthorization] Image config resolution failed', error);
-    return { secureImageLinks: true, assistantEndpoints: [] };
+    return { secureImageLinks: true };
   }
 }
 
@@ -489,19 +441,7 @@ export function createImageAuthorizationMiddleware(
         if (isStoredUserAvatar(imagePath, owner, deps)) {
           return canViewUserAvatar(viewerId, owner, deps);
         }
-        if (imageConfig.assistantEndpoints.length > 0) {
-          const canViewAssistant = await canViewAssistantAvatar(
-            imagePath,
-            viewerId,
-            owner,
-            imageConfig.assistantEndpoints,
-            deps,
-          );
-          if (canViewAssistant) {
-            return true;
-          }
-        }
-        return false;
+        return canViewAssistantAvatar(imagePath, viewerId, owner, deps);
       };
       const allowed = owner.tenantId
         ? await tenantStorage.run(

@@ -287,7 +287,7 @@ describe('validateImageRequest middleware', () => {
       );
     });
 
-    test('should allow a shared assistant avatar for a different authenticated user', async () => {
+    test("should deny another user's assistant avatar whatever the endpoint config", async () => {
       validateImageRequest = createValidateImageRequest({
         secureImageLinks: true,
       });
@@ -300,15 +300,12 @@ describe('validateImageRequest middleware', () => {
       );
       req.headers.cookie = `refreshToken=${validToken}`;
       req.originalUrl = '/images/65cfb246f7ecadb8b1e8036c/assistant-avatar.png';
-      getAssistant.mockResolvedValue({
-        _id: '65cfb246f7ecadb8b1e8036d',
-        assistant_id: 'asst_shared',
-        endpoint: 'assistants',
-      });
+      getAssistant.mockResolvedValue({ _id: '65cfb246f7ecadb8b1e8036d' });
 
       await validateImageRequest(req, res, next);
 
-      expect(next).toHaveBeenCalled();
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
       expect(getAssistant).toHaveBeenCalledWith(
         {
           avatarFilepath: [
@@ -317,7 +314,7 @@ describe('validateImageRequest middleware', () => {
             '/images/65cfb246f7ecadb8b1e8036c/assistant-avatar.png?manual=true',
           ],
         },
-        { _id: 1, assistant_id: 1, endpoint: 1 },
+        { _id: 1 },
       );
     });
 
