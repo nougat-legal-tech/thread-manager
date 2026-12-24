@@ -499,4 +499,14 @@ describe('deleteUserController - file records whose vectors could not be removed
     expect(mockDeleteFiles).not.toHaveBeenCalledWith(null, 'user1');
     expect(mockDeleteFiles).toHaveBeenCalledWith([]);
   });
+
+  it('gives the file deletion step a body when the request carries none', async () => {
+    const req = { user: { id: 'user1', _id: 'user1', email: 'a@b.com' } };
+    mockGetUserById.mockResolvedValue({ _id: 'user1', twoFactorEnabled: false });
+
+    await deleteUserController(req, createRes());
+
+    expect(mockProcessDeleteRequest).toHaveBeenCalledTimes(1);
+    expect(mockProcessDeleteRequest.mock.calls[0][0].req.body).toEqual({});
+  });
 });
