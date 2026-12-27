@@ -4,6 +4,8 @@ Contract: docs/architecture/
 agentic-tool-recovery-and-scoped-automations-spec.md (B5).
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from mcp_server import server
@@ -163,8 +165,11 @@ def test_automation_confirmation_excludes_quoted_external_content():
 
 
 def test_confirmed_actions_reach_the_right_endpoint_with_a_quoted_id(calls):
+    approved_by_harness = SimpleNamespace(
+        request_context=SimpleNamespace(request=SimpleNamespace(headers={"x-vienna-trusted-approval": "true"}))
+    )
     _run(server.manage_automation(object(), "a/b", "confirm", user_confirmed=True))
-    _run(server.manage_automation(object(), "auto-1", "approve", user_confirmed=True))
+    _run(server.manage_automation(approved_by_harness, "auto-1", "approve", user_confirmed=True))
     _run(server.manage_automation(object(), "auto-1", "delete", user_confirmed=True))
 
     assert calls == [
@@ -172,6 +177,13 @@ def test_confirmed_actions_reach_the_right_endpoint_with_a_quoted_id(calls):
         ("POST", "/api/core/automations/auto-1/approve", {}),
         ("DELETE", "/api/core/automations/auto-1", None),
     ]
+
+
+def test_the_models_own_yes_does_not_approve_an_automation(calls):
+    result = _run(server.manage_automation(object(), "auto-1", "approve", user_confirmed=True))
+
+    assert result["error"] == "confirmation_required"
+    assert calls == []
 
 
 def test_pause_and_resume_do_not_need_a_second_confirmation(calls):

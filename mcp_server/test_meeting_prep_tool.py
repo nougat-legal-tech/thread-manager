@@ -70,7 +70,9 @@ def test_meeting_suggestion_mutation_forwards_product_scope(monkeypatch):
 
     result = _run(
         server.decide_meeting_suggestion(
-            SimpleNamespace(),
+            SimpleNamespace(
+                request_context=SimpleNamespace(request=SimpleNamespace(headers={"x-vienna-trusted-approval": "true"}))
+            ),
             app_id="2",
             suggestion_id="suggestion-1",
             decision="approve",
