@@ -1104,7 +1104,12 @@ export function createMessageMethods(mongoose: typeof import('mongoose')): Messa
         }
         return {
           updateOne: {
-            filter: { messageId: message.messageId },
+            /* Scoped to the row's owner: message ids are unique per user, so a bare
+             * messageId match could overwrite another user's message. */
+            filter:
+              message.user != null
+                ? { messageId: message.messageId, user: message.user }
+                : { messageId: message.messageId },
             update: normalizedMessage,
             timestamps: !overrideTimestamp,
             upsert: true,

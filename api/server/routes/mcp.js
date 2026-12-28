@@ -392,24 +392,13 @@ router.get(
 
       const hasCsrf = validateOAuthCsrf(req, res, flowId, OAUTH_CSRF_COOKIE_PATH);
       const hasSession = !hasCsrf && validateOAuthSession(req, parsedFlowId.userId);
-      let hasActiveFlow = false;
+      // No cookie-less fallback: a PENDING flow alone does not show that this
+      // browser started it. Accepting it let anyone who started a flow send its
+      // authorization link to someone else and have that person's provider
+      // account linked to the sender's user (login CSRF / account linking).
       if (!hasCsrf && !hasSession) {
-        const pendingFlow = await flowManager.getFlowState(flowId, 'mcp_oauth');
-        const pendingAge = pendingFlow?.createdAt ? Date.now() - pendingFlow.createdAt : Infinity;
-        hasActiveFlow = pendingFlow?.status === 'PENDING' && pendingAge < PENDING_STALE_MS;
-        if (hasActiveFlow) {
-          logger.debug(
-            '[MCP OAuth] CSRF/session cookies absent, validating via active PENDING flow',
-            {
-              flowId,
-            },
-          );
-        }
-      }
-
-      if (!hasCsrf && !hasSession && !hasActiveFlow) {
         logger.error(
-          '[MCP OAuth] CSRF validation failed: no valid CSRF cookie, session cookie, or active flow',
+          '[MCP OAuth] CSRF validation failed: no valid CSRF cookie or session cookie for this flow',
           {
             flowId,
             hasCsrfCookie: !!getOAuthRequestCookie(req, OAUTH_CSRF_COOKIE),

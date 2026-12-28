@@ -892,7 +892,7 @@ describe('MCP Routes', () => {
       expect(mockFlowManager.completeFlow).not.toHaveBeenCalled();
     });
 
-    it('should let the current tab complete after a stale callback burned the CSRF cookie', async () => {
+    it('should let the current tab complete with its session cookie after a stale callback burned the CSRF cookie', async () => {
       const flowId = 'test-user-id:test-server';
       const mockFlowManager = {
         getFlowState: jest.fn().mockResolvedValue({
@@ -938,9 +938,10 @@ describe('MCP Routes', () => {
       expect(staleResponse.headers.location).toBe(`${basePath}/oauth/error?error=invalid_state`);
       expect(MCPOAuthHandler.completeOAuthFlow).not.toHaveBeenCalled();
 
-      /** The stale callback consumed the CSRF cookie; the current tab recovers via the fresh PENDING flow */
+      /** The stale callback consumed the CSRF cookie; the current tab recovers with its session cookie */
       const legitResponse = await request(app)
         .get('/api/mcp/test-server/oauth/callback')
+        .set('Cookie', [`oauth_session=${generateTestCsrfToken('test-user-id')}`])
         .query({ code: 'current-auth-code', state: flowId });
 
       expect(legitResponse.status).toBe(302);
@@ -948,8 +949,8 @@ describe('MCP Routes', () => {
       expect(MCPOAuthHandler.completeOAuthFlow).toHaveBeenCalledTimes(1);
     });
 
-    describe('CSRF fallback via active PENDING flow', () => {
-      it('should proceed when a fresh PENDING flow exists and no cookies are present', async () => {
+    describe('Callback binding without the CSRF cookie', () => {
+      it('should proceed with the flow owner\'s session cookie when the CSRF cookie is absent', async () => {
         const flowId = 'test-user-id:test-server';
         const pendingCreatedAt = Date.now();
         const mockFlowManager = {
@@ -998,6 +999,7 @@ describe('MCP Routes', () => {
 
         const response = await request(app)
           .get('/api/mcp/test-server/oauth/callback')
+          .set('Cookie', [`oauth_session=${generateTestCsrfToken('test-user-id')}`])
           .query({ code: 'test-code', state: flowId });
 
         const basePath = getBasePath();
@@ -1070,6 +1072,7 @@ describe('MCP Routes', () => {
 
         const response = await request(app)
           .get('/api/mcp/test-server/oauth/callback')
+          .set('Cookie', [`oauth_session=${generateTestCsrfToken('test-user-id')}`])
           .query({ code: 'test-code', state: flowId });
 
         expect(response.status).toBe(302);
@@ -1137,6 +1140,7 @@ describe('MCP Routes', () => {
 
         const response = await request(app)
           .get('/api/mcp/test-server/oauth/callback')
+          .set('Cookie', [`oauth_session=${generateTestCsrfToken('test-user-id')}`])
           .query({ code: 'test-code', state: flowId });
 
         expect(response.status).toBe(302);
@@ -1200,6 +1204,7 @@ describe('MCP Routes', () => {
 
         const response = await request(app)
           .get('/api/mcp/test-server/oauth/callback')
+          .set('Cookie', [`oauth_session=${generateTestCsrfToken('test-user-id')}`])
           .query({ code: 'test-code', state: flowId });
 
         expect(response.status).toBe(302);
@@ -1208,6 +1213,55 @@ describe('MCP Routes', () => {
           expect.objectContaining({ customUserVars: undefined }),
           expect.any(Function),
         );
+      });
+
+      it('should refuse a fresh PENDING flow when neither cookie is present', async () => {
+        const flowId = 'test-user-id:test-server';
+        const mockFlowManager = {
+          getFlowState: jest.fn().mockResolvedValue({ status: 'PENDING', createdAt: Date.now() }),
+          completeFlow: jest.fn().mockResolvedValue(true),
+          deleteFlow: jest.fn().mockResolvedValue(true),
+        };
+        getLogStores.mockReturnValue({});
+        require('~/config').getFlowStateManager.mockReturnValue(mockFlowManager);
+        MCPOAuthHandler.resolveStateToFlowId.mockResolvedValueOnce(flowId);
+
+        const response = await request(app)
+          .get('/api/mcp/test-server/oauth/callback')
+          .query({ code: 'test-code', state: flowId });
+
+        const basePath = getBasePath();
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toBe(
+          `${basePath}/oauth/error?error=csrf_validation_failed`,
+        );
+        expect(MCPOAuthHandler.completeOAuthFlow).not.toHaveBeenCalled();
+        expect(mockFlowManager.completeFlow).not.toHaveBeenCalled();
+      });
+
+      it('should refuse a fresh PENDING flow when the session cookie belongs to another user', async () => {
+        /** Someone else's authorization link opened in this browser: the flow is the sender's */
+        const flowId = 'test-user-id:test-server';
+        const mockFlowManager = {
+          getFlowState: jest.fn().mockResolvedValue({ status: 'PENDING', createdAt: Date.now() }),
+          completeFlow: jest.fn().mockResolvedValue(true),
+          deleteFlow: jest.fn().mockResolvedValue(true),
+        };
+        getLogStores.mockReturnValue({});
+        require('~/config').getFlowStateManager.mockReturnValue(mockFlowManager);
+        MCPOAuthHandler.resolveStateToFlowId.mockResolvedValueOnce(flowId);
+
+        const response = await request(app)
+          .get('/api/mcp/test-server/oauth/callback')
+          .set('Cookie', [`oauth_session=${generateTestCsrfToken('another-user-id')}`])
+          .query({ code: 'victim-auth-code', state: flowId });
+
+        const basePath = getBasePath();
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toBe(
+          `${basePath}/oauth/error?error=csrf_validation_failed`,
+        );
+        expect(MCPOAuthHandler.completeOAuthFlow).not.toHaveBeenCalled();
       });
 
       it('should reject when no PENDING flow exists and no cookies are present', async () => {
