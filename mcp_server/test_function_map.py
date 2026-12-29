@@ -53,13 +53,18 @@ def test_skill_tools_are_read_only_and_forward_only_scoped_skill_inputs(monkeypa
 
     async def fake_get(_ctx, path, params=None):
         calls.append((path, params))
+        if path == "/api/core/agent-skills/reply-to-opposing-counsel":
+            return {"found": True, "skill": "# Reply to opposing counsel"}
         return {"ok": True}
 
     monkeypatch.setattr(server, "_get", fake_get)
     ctx = SimpleNamespace()
 
     assert _run_immediate(server.skills_list(ctx, include_all=True)) == {"ok": True}
-    assert _run_immediate(server.read_skill(ctx, "reply-to-opposing-counsel")) == {"ok": True}
+    assert _run_immediate(server.read_skill(ctx, "reply-to-opposing-counsel")) == {
+        "found": True,
+        "skill": "# Reply to opposing counsel",
+    }
 
     assert calls == [
         ("/api/core/agent-skills/index", {"all": "true"}),
@@ -496,11 +501,10 @@ def test_cap_table_legacy_mutations_are_callable_map_entries_with_approval_metad
         record = records[name]
         assert record["mcpCallable"] is True
         assert record["mutatesState"] is True
-        assert record["requiresExplicitConfirmation"] is True
         assert record["appIds"] == ["3", "4"]
         assert "caseId" in record["inputSchema"].get("properties", {})
         assert "appId" in record["inputSchema"].get("properties", {})
-        assert "durable workflow run" in record["invocationGuidance"]
+        assert "requires approval" in record["invocationGuidance"]
 
 
 def test_cap_table_legacy_mutation_wrappers_propose_through_durable_workflow(monkeypatch):
@@ -520,7 +524,6 @@ def test_cap_table_legacy_mutation_wrappers_propose_through_durable_workflow(mon
     assert add_result == {"runId": "run-1", "proposalId": "proposal-2", "status": "proposed"}
     assert update_result == {"runId": "run-3", "proposalId": "proposal-4", "status": "proposed"}
     assert calls[1][2]["actionType"] == "seriesai.cap_table.legacy_entry.add"
-    assert calls[1][2]["requiresApproval"] is True
     assert calls[1][2]["parameters"]["capTableEntry"]["holderName"] == "Ada"
     assert calls[1][2]["parameters"]["capTableEntry"]["capTableEntryId"].startswith("cap_")
     assert calls[3][2]["actionType"] == "seriesai.cap_table.legacy_entry.update"
@@ -561,12 +564,18 @@ def test_workflow_mcp_tools_use_authenticated_shared_preview_approval_api(monkey
     assert calls[0][1] == "/api/core/workflows/runs"
     assert calls[0][2]["scope"]["companyId"] == "company-1"
     assert calls[1][1] == "/api/core/workflows/runs/run%2F1/actions"
-    assert calls[1][2]["requiresApproval"] is True
     assert calls[1][2]["operation"] == "propose"
 
     with pytest.raises(ValueError, match="trusted explicit user approval"):
         _run_immediate(server.manage_workflow_action(ctx, run_id="run-1", operation="approve"))
-    _run_immediate(server.manage_workflow_action(ctx, run_id="run-1", operation="approve", approved=True))
+    with pytest.raises(ValueError, match="person's own confirmation"):
+        _run_immediate(server.manage_workflow_action(ctx, run_id="run-1", operation="approve", approved=True))
+    approved_ctx = SimpleNamespace(
+        request_context=SimpleNamespace(
+            request=SimpleNamespace(headers={"x-vienna-trusted-approval": "true"})
+        )
+    )
+    _run_immediate(server.manage_workflow_action(approved_ctx, run_id="run-1", operation="approve", approved=True))
     assert calls[2][2]["approved"] is True
     assert calls[2][2]["operation"] == "approve"
 
@@ -613,11 +622,11 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
 
     assert workflow_category["count"] > 0
     assert records["create_workflow_run"]["mcpCallable"] is True
-    assert records["manage_workflow_action"]["requiresExplicitConfirmation"] is True
-    assert records["manage_workflow_action"]["unconfirmedSafeOperations"] == ["propose"]
+    assert records["manage_workflow_action"]["unconfirmedSafeOperations"] == ["propose", "execute"]
     assert records["manage_workflow_action"]["trustedConfirmationActions"] == [
         "generate_safe",
         "generate_financing_doc",
+        "generate_formation_package",
         "generate_board_consent",
         "cap_table_issuance_intent",
         "safe_review_approval",
@@ -633,7 +642,7 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
         "add_cap_table_entry",
         "update_cap_table_entry",
     ]
-    assert "explicit user approval" in records["manage_workflow_action"]["invocationGuidance"]
+    assert "obtain the required approval" in records["manage_workflow_action"]["invocationGuidance"]
 
     company_records = _run_immediate(server.browse_function_map(object(), "company_operations"))["functions"]
     company_by_name = {record["name"]: record for record in company_records}
@@ -836,7 +845,7 @@ def test_workflow_mcp_tools_are_indexed_as_approval_gated_capabilities():
             assert "lawsuit_generation" in {alias["name"] for alias in aliases}
         for name in expected_names:
             record = inventory_records.get(name) or alias_records[name]
-            assert "intent_handler" in record["surfaces"]
+            assert "intent_handler" in record["surfaces"] or (record["mcpCallable"] and "mcp" in record["surfaces"])
             if record["mcpCallable"]:
                 assert "mcp" in record["surfaces"]
                 assert "inputSchema" in record

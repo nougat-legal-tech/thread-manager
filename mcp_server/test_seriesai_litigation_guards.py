@@ -3,6 +3,7 @@
 import asyncio
 import importlib.util
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +13,13 @@ SPEC = importlib.util.spec_from_file_location("chatbot_mcp_server_seriesai_guard
 server = importlib.util.module_from_spec(SPEC)
 assert SPEC.loader is not None
 SPEC.loader.exec_module(server)
+
+
+_APPROVED_CTX = SimpleNamespace(
+    request_context=SimpleNamespace(
+        request=SimpleNamespace(headers={"x-vienna-trusted-approval": "true"})
+    )
+)
 
 
 @pytest.mark.parametrize(
@@ -30,7 +38,7 @@ SPEC.loader.exec_module(server)
         (server.deep_research, (object(), "case-1"), {"app_id": "4"}),
         (
             server.send_engagement_letter_for_signature,
-            (object(), "user-1", "case-1", "4", []),
+            (_APPROVED_CTX, "user-1", "case-1", "4", []),
             {},
         ),
     ],

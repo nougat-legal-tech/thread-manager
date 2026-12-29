@@ -34,6 +34,18 @@ def test_case_billing_tools_use_canonical_core_routes(monkeypatch):
         "body": {"billingPeriod": "2026-08"},
     }
     assert calls == [
-        ("GET", ctx, "/api/core/billing/cases/case-1/summary", None),
+        (
+            "GET",
+            ctx,
+            "/api/core/billing/cases/case-1/summary",
+            {
+                "appId": "2",
+                "billingWeekStart": None,
+                "billingWeekEnd": None,
+                "dateFrom": None,
+                "dateTo": None,
+                "resultLimit": None,
+            },
+        ),
         ("POST", ctx, "/api/core/billing/cases/case-1/generate", {"billingPeriod": "2026-08"}),
     ]

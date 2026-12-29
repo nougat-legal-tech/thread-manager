@@ -70,8 +70,14 @@ def test_assign_legal_team_to_case_forwards_product_scope(monkeypatch):
 
 
 def test_legal_team_invite_is_reachable_and_forwards_scope(monkeypatch):
+    from types import SimpleNamespace
+
     calls = _capture_post(monkeypatch)
-    ctx = object()
+    ctx = SimpleNamespace(
+        request_context=SimpleNamespace(
+            request=SimpleNamespace(headers={"x-vienna-trusted-approval": "true"})
+        )
+    )
 
     result = asyncio.run(
         server.legal_team_invite(

@@ -1313,6 +1313,11 @@ def _configured_connector_scopes(setting_name: str) -> list[str]:
         # calls a connector itself, so the scopes stay unlisted there.
         return []
 
+    if not settings.configured:
+        # Standalone MCP sidecar tests/processes may have Django installed
+        # without DJANGO_SETTINGS_MODULE configured.
+        return []
+
     return [str(scope) for scope in (getattr(settings, setting_name, ()) or ())]
 
 

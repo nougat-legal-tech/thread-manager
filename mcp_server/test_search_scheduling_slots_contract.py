@@ -39,7 +39,7 @@ def test_search_scheduling_slots_uses_django_query_contract(monkeypatch):
         "timeZone": "America/New_York",
         "eventTypeId": "event-type-1",
     }
-    assert calls == [(ctx, "/api/scheduling/slots/", result)]
+    assert calls == [(ctx, "/api/scheduling/slots", result)]
 
 
 def test_search_scheduling_slots_accepts_slug_and_requires_selector(monkeypatch):

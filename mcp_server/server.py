@@ -55,10 +55,6 @@ except ModuleNotFoundError:
     except ModuleNotFoundError:  # Tests may load this file directly from its directory.
         from callable_function_registry import universal_function_records
         from function_taxonomy import browse_function_map as _browse_function_map
-try:
-    from mcp_server.otter_client import request as otter_request
-except ModuleNotFoundError:
-    from otter_client import request as otter_request
 
 DJANGO_API_BASE_URL = os.getenv("DJANGO_API_BASE_URL", "https://api-dev.juristai.org").rstrip("/")
 MCP_SERVER_SECRET = os.getenv("MCP_SERVER_SECRET", "")
@@ -79,7 +75,8 @@ mcp = FastMCP(
     port=int(os.getenv("MCP_SERVER_PORT", "8001")),
     instructions=(
         "Tools for the Vienna legal platform. "
-        "Always supply caseId when the tool requires it. "
+        "Always supply caseId when the tool requires it, but never show or say a caseId to the user: "
+        "name a matter by its case name and court docket number, or the name alone when it has no docket number. "
         "Prefer read-only tools unless the user explicitly requests a mutation. "
         "When a tool fails, its error ends with a tool_failure JSON object. Follow its recovery.allowed value: "
         "repair = fix the input and call again (at most twice); retry_once = one more attempt; "
@@ -798,8 +795,9 @@ async def _checked_untraced(  # noqa: C901 - retries and readback recovery are e
             raise type(exc)(message, request=getattr(exc, "_request", None)) from exc
 
 
-# Void and approve tools refuse to act without the harness's trusted approval
-# header. On by default; set MCP_REQUIRE_TRUSTED_APPROVAL_HEADER=false to relax.
+# Void and approve tools, and those that reach someone outside the firm, refuse
+# to act without the harness's trusted approval header. On by default; set
+# MCP_REQUIRE_TRUSTED_APPROVAL_HEADER=false to relax.
 _REQUIRE_TRUSTED_APPROVAL_HEADER = os.getenv("MCP_REQUIRE_TRUSTED_APPROVAL_HEADER", "true").strip().lower() in {
     "1",
     "true",
@@ -1044,12 +1042,20 @@ async def update_clio_contact(
 @mcp.tool(description="List Clio Manage matters visible to the authenticated user, optionally filtered by search text.")
 async def list_clio_matters(ctx: Context, search: str | None = None) -> dict[str, Any]:
     payload = await _get(ctx, "/api/core/integrations/clio/matters/")
-    if not search:
+    needle = (search or "").strip().casefold()
+    if not needle:
         return payload
-    needle = search.casefold()
+
+    def matches_value(value: Any) -> bool:
+        if isinstance(value, dict):
+            return any(matches_value(item) for item in value.values())
+        if isinstance(value, list):
+            return any(matches_value(item) for item in value)
+        return isinstance(value, (str, int, float)) and needle in str(value).casefold()
+
     data = payload.get("data")
     if isinstance(data, list):
-        payload["data"] = [item for item in data if needle in json.dumps(item, ensure_ascii=False).casefold()]
+        payload["data"] = [item for item in data if matches_value(item)]
     return payload
 
 
@@ -4550,6 +4556,11 @@ async def send_whatsapp_message(
             },
             "instruction": "Nothing was sent. Ask the user to approve this exact recipient and message before retrying with confirm=true.",
         }
+    if _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This WhatsApp message needs the person's own confirmation. Show them the recipient and the exact text and "
+            "ask them to approve it before sending."
+        )
     payload: dict[str, object] = {"connectionId": connection_id, "caseId": case_id}
     if to is not None:
         payload["to"] = to
@@ -4610,6 +4621,11 @@ async def send_docusign_envelope(
     signature_request_id: str | None = None,
     confirm: bool = False,
 ) -> dict:
+    if confirm and _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This envelope needs the person's own confirmation. Show them the document and signers and ask them "
+            "to approve it before sending."
+        )
     return await _post(
         ctx,
         "/api/core/external-integrations/docusign/send/",
@@ -4673,6 +4689,11 @@ async def remind_docusign_envelope(
     app_id: str | None = None,
     confirm: bool = False,
 ) -> dict:
+    if confirm and _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This reminder needs the person's own confirmation. Show them the envelope and its signers and ask them "
+            "to approve it before sending."
+        )
     return await _post(
         ctx,
         f"/api/core/external-integrations/docusign/envelopes/{envelope_id}/remind/",
@@ -5757,6 +5778,11 @@ async def send_client_invoice(
     client_emails: list[str] | None = None,
     confirm: bool = False,
 ) -> dict:
+    if confirm and _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This invoice needs the person's own confirmation. Show them the bill, its total and the recipients and ask "
+            "them to approve it before sending."
+        )
     payload = {
         "caseId": case_id,
         "clientEmails": client_emails or [],
@@ -5896,14 +5922,16 @@ async def delete_legal_team(
 
 
 @mcp.tool(
-    description="Assign the authenticated user (or an admin-selected user) to a case after explicit confirmation. Supply app_id when the case ID exists in multiple products."
+    description="Ask to put the authenticated user on a case, or put a colleague on it for its owner or a firm admin, after explicit confirmation. Someone who isn't an admin waits for the case owner: a pending status means nobody was added yet. To put the user themselves on a case they can't open yet, give its case_name or docket_number instead of case_id. Supply app_id when the case ID exists in multiple products."
 )
 async def assign_user_to_case(
     ctx: Context,
-    case_id: str,
+    case_id: str | None = None,
     user_id: str | None = None,
     confirmation: str | None = None,
     app_id: str | None = None,
+    case_name: str | None = None,
+    docket_number: str | None = None,
 ) -> dict:
     if confirmation != "CONFIRM CASE ACCESS CHANGE":
         return {
@@ -5911,10 +5939,14 @@ async def assign_user_to_case(
             "confirmation": "CONFIRM CASE ACCESS CHANGE",
             "message": "Review the exact case and assignee, then confirm before changing access.",
         }
-    payload = {"caseId": case_id, "userId": user_id}
-    if app_id:
-        payload["appId"] = app_id
-    return await _post(ctx, "/api/assign-user-to-case/", payload)
+    payload = {
+        "caseId": case_id,
+        "userId": user_id,
+        "appId": app_id,
+        "caseName": case_name,
+        "docketNumber": docket_number,
+    }
+    return await _post(ctx, "/api/assign-user-to-case/", {key: value for key, value in payload.items() if value})
 
 
 @mcp.tool(description="Add an existing case to a workspace or create a new matter when no docket match exists.")
@@ -5991,6 +6023,11 @@ async def legal_team_invite(
     legal_team_id: str | None = None,
     case_id: str | None = None,
 ) -> dict:
+    if _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This invitation needs the person's own confirmation. Show them the address and the team and ask them "
+            "to approve it before inviting."
+        )
     return await _post(
         ctx,
         "/api/legal-team-invite/",
@@ -6020,6 +6057,11 @@ async def create_signature_request(
     mode: str | None = None,
     expires_in_days: int | None = None,
 ) -> dict:
+    if _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This signature request needs the person's own confirmation. Show them the document and signers and ask "
+            "them to approve it before sending."
+        )
     payload: dict[str, object] = {"signers": signers}
     optional_values = (
         ("caseId", case_id),
@@ -6042,6 +6084,11 @@ async def create_signature_request(
 
 @mcp.tool(description="Send a reminder for a pending signature request.")
 async def send_signature_reminder(ctx: Context, signature_id: str) -> dict:
+    if _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This reminder needs the person's own confirmation. Show them the request and its signers and ask them "
+            "to approve it before sending."
+        )
     return await _post(ctx, f"/api/signatures/requests/{signature_id}/send-reminder", {})
 
 
@@ -6373,6 +6420,11 @@ async def send_engagement_letter_for_signature(
     document_name: str | None = None,
     custom_message: str | None = None,
 ) -> dict:
+    if _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This engagement letter needs the person's own confirmation. Show them the letter and signers and ask "
+            "them to approve it before sending."
+        )
     blocked = _seriesai_litigation_block(app_id, "engagement_letter_signature")
     if blocked is not None:
         return blocked
@@ -7094,6 +7146,11 @@ async def series_ai_send_round_update(
     message: str | None = None,
     include_cap_table_summary: bool | None = None,
 ) -> dict:
+    if _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This round update needs the person's own confirmation. Tell them which round it is for and ask them "
+            "to approve it before sending."
+        )
     payload: dict[str, object] = {
         "toolName": "sendRoundUpdate",
         "appId": app_id,
@@ -7257,6 +7314,11 @@ async def series_ai_invite_external_participant(
     associated_round_id: str | None = None,
     expires_in_days: int | None = None,
 ) -> dict:
+    if _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx):
+        raise ValueError(
+            "This invitation needs the person's own confirmation. Show them the address and the access it gives and "
+            "ask them to approve it before inviting."
+        )
     payload: dict[str, object] = {
         "toolName": "inviteExternalParticipant",
         "appId": app_id,
@@ -7282,52 +7344,34 @@ async def series_ai_invite_external_participant(
 # ===========================================================================
 
 
-async def _otter_request(path: str, *, params: dict[str, object] | None = None) -> dict:
-    """Return a structured unavailable result when the optional connector is off."""
-    try:
-        return await otter_request(path, params=params)
-    except RuntimeError as exc:
-        if str(exc) == "OTTER_API_KEY is not configured":
-            return {"ok": False, "error": "otter_not_configured", "detail": "Otter.ai is not configured."}
-        raise
+# Both tools ask Django as the caller, who may read only their own (or their
+# firm's) Otter meetings. This server holds no Otter key of its own: the
+# deployment key would open one workspace to every firm.
+def _otter_conversations_receipt(result: Any) -> dict:
+    """Keep unavailable conversation reads distinct from a verified empty list."""
+    if (
+        isinstance(result, dict)
+        and isinstance(result.get("conversations"), list)
+        and all(isinstance(row, dict) for row in result["conversations"])
+    ):
+        return result
+    return {
+        "ok": False,
+        "error": "otter_invalid_response",
+        "detail": "Otter conversation results are unavailable. Please try again.",
+    }
 
 
-@mcp.tool(description="List Otter.ai channels visible to the configured workspace account.")
-async def otter_list_channels() -> dict:
-    return await _otter_request("/channels")
+@mcp.tool(description="List the caller's synced Otter.ai meetings, newest first, optionally filtered by text.")
+async def otter_list_conversations(ctx: Context, query: str | None = None, limit: int | None = 20) -> dict:
+    result = await _get(ctx, "/api/integrations/otter/conversations", {"q": query, "limit": limit})
+    return _otter_conversations_receipt(result)
 
 
-@mcp.tool(description="List recent Otter.ai conversations, optionally filtered by channel.")
-async def otter_list_conversations(
-    include_shared: bool | None = None,
-    channel_id: str | None = None,
-    limit: int | None = 20,
-    cursor: str | None = None,
-) -> dict:
-    return await _otter_request(
-        "/conversations",
-        params={
-            "include_shared": include_shared,
-            "channel_id": channel_id,
-            "limit": limit,
-            "cursor": cursor,
-        },
-    )
-
-
-@mcp.tool(description="Fetch an Otter.ai conversation summary, transcript, insights, outline, and action items.")
-async def otter_get_conversation(conversation_id: str, include: str = "all") -> dict:
-    return await _otter_request(f"/conversations/{conversation_id}", params={"include": include})
-
-
-@mcp.tool(description="Get the MP3 download URL for an Otter.ai conversation.")
-async def otter_get_conversation_audio(conversation_id: str) -> dict:
-    return await _otter_request(f"/conversations/{conversation_id}/audio")
-
-
-@mcp.tool(description="Get workspace information for the configured Otter.ai account.")
-async def otter_get_workspace() -> dict:
-    return await _otter_request("/workspace")
+@mcp.tool(description="Fetch the summary and transcript of one of the caller's synced Otter.ai meetings.")
+async def otter_get_conversation(ctx: Context, conversation_id: str) -> dict:
+    result = await _get(ctx, "/api/integrations/otter/conversations", {"conversationId": conversation_id, "limit": 1})
+    return _otter_conversations_receipt(result)
 
 
 @mcp.tool(
@@ -7509,6 +7553,7 @@ async def propose_automation(
     scope_type: str = "user",
     scope_id: str | None = None,
     app_id: str | None = None,
+    case_id: str | None = None,
     time_zone: str | None = None,
     delivery_channels: list[str] | None = None,
     action_policy: str = "read_only",
@@ -7522,6 +7567,8 @@ async def propose_automation(
 ) -> dict:
     """Save an automation proposal; the user must confirm before it runs."""
     spec = {"reportId": report_id} if kind == "report" else {"prompt": prompt}
+    if kind != "report" and case_id is not None and str(case_id).strip():
+        spec["caseId"] = str(case_id).strip()
     if include_matter_files or any(
         value is not None
         for value in (research_case_id, public_research_query, research_matter_selector, research_motion)
@@ -8037,7 +8084,19 @@ async def read_skill(ctx: Context, name: str) -> dict:
     wanted = str(name or "").strip()
     if len(wanted) > 64 or not _SKILL_NAME.fullmatch(wanted):
         return {"found": False, "message": "That is not a skill name. Call skills_list to see the names."}
-    return await _get(ctx, f"/api/core/agent-skills/{wanted}")
+    result = await _get(ctx, f"/api/core/agent-skills/{wanted}")
+    if isinstance(result, dict):
+        if result.get("found") is False or (
+            result.get("found") is not True and isinstance(result.get("error"), str) and result["error"].strip()
+        ):
+            return result
+        if result.get("found") is True and isinstance(result.get("skill"), str) and result["skill"].strip():
+            return result
+    return {
+        "found": False,
+        "error": "skill_unavailable",
+        "message": "The skill could not be read right now. Carry on without it.",
+    }
 
 
 @mcp.tool(

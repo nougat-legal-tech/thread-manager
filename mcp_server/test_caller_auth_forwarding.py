@@ -104,7 +104,7 @@ def test_join_meeting_forwards_caller_token_scope_and_consent_flag(monkeypatch):
         "meetingTitle": "Status meeting",
         "appId": "4",
         "caseId": "matter-123",
-        "participationMode": "proactive",
+        "participationMode": "addressed_only",
         "consentGiven": True,
     }
 
@@ -324,7 +324,12 @@ def test_send_whatsapp_message_requires_confirmation_without_dispatch(monkeypatc
     monkeypatch.setattr(server, "_client", lambda _token: calls.append("client") or _Client([]))
     ctx = SimpleNamespace(
         request_context=SimpleNamespace(
-            request=SimpleNamespace(headers={"authorization": "Bearer signed-user-token"})
+            request=SimpleNamespace(
+                headers={
+                    "authorization": "Bearer signed-user-token",
+                    "x-vienna-trusted-approval": "true",
+                }
+            )
         )
     )
 
@@ -356,7 +361,12 @@ def test_send_whatsapp_message_dispatches_only_after_confirmation(monkeypatch):
     monkeypatch.setattr(server, "_client", lambda token: calls.append(("client", token)) or _Client(calls))
     ctx = SimpleNamespace(
         request_context=SimpleNamespace(
-            request=SimpleNamespace(headers={"authorization": "Bearer signed-user-token"})
+            request=SimpleNamespace(
+                headers={
+                    "authorization": "Bearer signed-user-token",
+                    "x-vienna-trusted-approval": "true",
+                }
+            )
         )
     )
 
