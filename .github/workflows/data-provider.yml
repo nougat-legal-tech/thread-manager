@@ -19,6 +19,8 @@ permissions:
 jobs:
   pack:
     runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -26,12 +28,54 @@ jobs:
           node-version: '24.16.0'
       - run: cd packages/data-provider && npm ci
       - run: cd packages/data-provider && npm run build
+      - name: Check whether this version is already published
+        id: check
+        working-directory: packages/data-provider
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+
+          async function main() {
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const url = 'https://registry.npmjs.org/' + encodeURIComponent(pkg.name) + '/' + encodeURIComponent(pkg.version);
+            const response = await fetch(url, {
+              headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' },
+              signal: AbortSignal.timeout(30000),
+            });
+
+            let skip = false;
+            if (response.status === 200) {
+              const published = await response.json();
+              if (published.name !== pkg.name || published.version !== pkg.version) {
+                throw new Error('Unexpected response from the npm registry');
+              }
+              skip = true;
+              console.log('::warning::' + pkg.name + '@' + pkg.version +
+                ' is already published to npm. Skipping publishing; the existing npm package is unchanged.');
+            } else if (response.status === 404) {
+              console.log(pkg.name + '@' + pkg.version + ' is not published to npm. Continuing with publishing.');
+            } else {
+              throw new Error('npm registry returned HTTP ' + response.status +
+                '; cannot determine whether ' + pkg.name + '@' + pkg.version + ' is published.');
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, 'skip=' + skip + '\n');
+          }
+
+          main().catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          NODE
+
       - name: Pack package
+        if: steps.check.outputs.skip != 'true'
         run: |
           mkdir -p npm-package
           cd packages/data-provider
           npm pack --pack-destination "$GITHUB_WORKSPACE/npm-package"
       - name: Upload package
+        if: steps.check.outputs.skip != 'true'
         uses: actions/upload-artifact@v6
         with:
           name: librechat-data-provider-package
@@ -41,7 +85,7 @@ jobs:
 
   publish-npm:
     needs: pack
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && needs.pack.outputs.skip != 'true'
     runs-on: ubuntu-latest
     environment: publish  # Must match npm trusted publisher config
     permissions:
