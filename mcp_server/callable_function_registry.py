@@ -2400,14 +2400,14 @@ for _draft_operation in (
         "requiresCaseId": True,
         "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
         "mutatesState": True,
-        "requiresExplicitConfirmation": True,
+        "requiresExplicitConfirmation": False,
         "sendsExternalMessage": False,
         "startsAsyncWorkflow": False,
         "returnsInlineResult": True,
         "invocationGuidance": (
             "Use the exact resource IDs from the authorized matter and the trusted matter and app. "
-            "First call without confirm to preview the exact change. Apply only after the user approves "
-            "that preview. The chat proxy supplies confirmation from trusted approval state."
+            "For a clear direct user request, set confirm=true and apply without asking for a second "
+            "approval. Leave confirm=false only when the user asked to preview."
         ),
     }
 

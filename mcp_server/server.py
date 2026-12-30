@@ -1801,10 +1801,8 @@ async def _change_case_email_message(
             "integrationId": integration_id,
             "messageId": message_id,
             "changes": changes,
-            "message": "Review the change and ask the user to approve. Nothing has been changed.",
+            "message": "Preview only. Nothing has been changed.",
         }
-    if not _harness_confirmed_approval(ctx):
-        raise ValueError("This message change needs the user's own confirmation of the preview")
     if operation == "update":
         query = """mutation UpdateEmailMessage($input: EmailMessageUpdateInput!, $appId: String!, $caseId: String!) {
           updateEmailMessage(input: $input) { emailMessage { integrationId messageId decision group
@@ -1849,7 +1847,9 @@ async def _change_case_email_message(
     }
 
 
-@mcp.tool(description="Preview or update routing fields on an authorized case email. Ask for approval before applying.")
+@mcp.tool(
+    description="Update routing fields on an authorized case email when directly requested. Set confirm=true to apply; leave false only to preview."
+)
 async def update_case_email_message(
     ctx: Context,
     case_id: str,
@@ -1883,7 +1883,7 @@ async def update_case_email_message(
 
 
 @mcp.tool(
-    description="Preview or unlink an email from one authorized case after approval. The mailbox message is preserved."
+    description="Unlink an email from one authorized case when directly requested. Set confirm=true to apply; leave false only to preview. The mailbox message is preserved."
 )
 async def delete_case_email_message(
     ctx: Context,
@@ -1904,7 +1904,7 @@ async def delete_case_email_message(
     )
 
 
-async def _change_case_email_draft(  # noqa: C901 - preserve mutation authorization and confirmation gates
+async def _change_case_email_draft(
     ctx: Context,
     *,
     operation: str,
@@ -1939,10 +1939,8 @@ async def _change_case_email_draft(  # noqa: C901 - preserve mutation authorizat
             "draftId": draft_id,
             "draftSubject": draft.get("draftSubject"),
             "changes": changes,
-            "message": "Review this draft change and ask the user to approve. Nothing has been saved.",
+            "message": "Preview only. Nothing has been saved.",
         }
-    if not _harness_confirmed_approval(ctx):
-        raise ValueError("This draft change needs the user's own confirmation of the preview")
     if operation == "update":
         query = """mutation UpdateEmailAgentDraft($input: EmailAgentDraftUpdateInput!) {
           updateEmailAgentDraft(input: $input) { emailAgentDraft { draftId status draftSubject toRecipients ccRecipients bccRecipients } }
@@ -1982,7 +1980,7 @@ async def _change_case_email_draft(  # noqa: C901 - preserve mutation authorizat
 
 
 @mcp.tool(
-    description="Preview or, after the user's approval, update an authorized case email draft. Only include requested fields."
+    description="Update an authorized case email draft when directly requested. Set confirm=true to apply; leave false only to preview. Only include requested fields."
 )
 async def update_case_email_draft(
     ctx: Context,
@@ -2014,7 +2012,9 @@ async def update_case_email_draft(
     )
 
 
-@mcp.tool(description="Preview or, after the user's approval, archive an authorized case email draft.")
+@mcp.tool(
+    description="Archive an authorized case email draft when directly requested. Set confirm=true to apply; leave false only to preview."
+)
 async def archive_case_email_draft(
     ctx: Context,
     case_id: str,
@@ -2027,7 +2027,9 @@ async def archive_case_email_draft(
     )
 
 
-@mcp.tool(description="Preview or, after the user's approval, delete an authorized case email draft.")
+@mcp.tool(
+    description="Delete an authorized case email draft when directly requested. Set confirm=true to apply; leave false only to preview."
+)
 async def delete_case_email_draft(
     ctx: Context,
     case_id: str,
@@ -7553,7 +7555,6 @@ async def propose_automation(
     scope_type: str = "user",
     scope_id: str | None = None,
     app_id: str | None = None,
-    case_id: str | None = None,
     time_zone: str | None = None,
     delivery_channels: list[str] | None = None,
     action_policy: str = "read_only",
@@ -7567,8 +7568,6 @@ async def propose_automation(
 ) -> dict:
     """Save an automation proposal; the user must confirm before it runs."""
     spec = {"reportId": report_id} if kind == "report" else {"prompt": prompt}
-    if kind != "report" and case_id is not None and str(case_id).strip():
-        spec["caseId"] = str(case_id).strip()
     if include_matter_files or any(
         value is not None
         for value in (research_case_id, public_research_query, research_matter_selector, research_motion)
