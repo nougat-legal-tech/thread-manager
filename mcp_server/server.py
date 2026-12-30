@@ -2324,21 +2324,38 @@ async def control_meeting_session(
         "List the authenticated user's meeting suggestions, or approve, dismiss, or reschedule one. "
         "Use only suggestionId values returned by this tool. Before approving, ask the user to explicitly "
         "confirm booking; pass confirmation='CONFIRM BOOKING'. Dismiss and reschedule also require the "
-        "matching explicit confirmation. Reschedule requires an ISO 8601 time with a timezone offset."
+        "matching explicit confirmation. Reschedule requires an ISO 8601 time with a timezone offset. "
+        "To request availability without booking, use request_availability with a verified participant email or "
+        "suggestionId, a stable idempotency key and confirmation='REQUEST AVAILABILITY'."
     ),
 )
 async def decide_meeting_suggestion(
     ctx: Context,
     app_id: str,
     suggestion_id: str | None = None,
-    decision: Literal["approve", "dismiss", "reschedule"] | None = None,
+    decision: Literal["approve", "dismiss", "reschedule", "request_availability"] | None = None,
     proposed_start_at: str | None = None,
     proposed_end_at: str | None = None,
     confirmation: str | None = None,
     status: str = "pending",
+    counterparty_email: str | None = None,
+    counterparty_name: str | None = None,
+    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """Read or explicitly confirm an action on the current user's suggestions."""
     path = "/api/core/integrations/meeting-suggestions/agent"
+    if decision == "request_availability":
+        if confirmation != "REQUEST AVAILABILITY" or not idempotency_key or (
+            _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx)
+        ):
+            return {"error": "confirmation_required", "message": "Confirm the availability request for this participant."}
+        if not suggestion_id and not counterparty_email:
+            return {"error": "participant_required", "message": "Provide a verified participant email or suggestionId."}
+        return await _post(ctx, path, {
+            "appId": app_id, "decision": decision, "confirmation": confirmation,
+            "suggestionId": suggestion_id, "counterpartyEmail": counterparty_email,
+            "counterpartyName": counterparty_name, "idempotencyKey": idempotency_key,
+        })
     if decision is None:
         if suggestion_id:
             return await _get(ctx, path, {"suggestionId": suggestion_id, "appId": app_id})

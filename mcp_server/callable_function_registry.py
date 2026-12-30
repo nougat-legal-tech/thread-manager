@@ -1556,7 +1556,8 @@ MCP_FUNCTION_METADATA["decide_meeting_suggestion"] = {
         "List only the authenticated user's suggestions. Use a returned suggestionId. Before booking, dismissing, "
         "or rescheduling, obtain explicit confirmation for that exact action and pass its matching confirmation "
         "phrase. For reschedule pass a timezone-qualified ISO 8601 time. "
-        "This operation does not send availability-request email."
+        "For availability outreach, use request_availability with a verified participant or suggestion ID, "
+        "a stable idempotency key and explicit confirmation. This does not book a meeting."
     ),
 }
 

@@ -62,6 +62,21 @@ jobs:
           name: librechat-data-provider-package
           path: npm-package
 
+      - name: Check whether this package version is already published
+        id: check
+        working-directory: npm-package
+        run: |
+          set -euo pipefail
+          archives=(*.tgz)
+          [ "${#archives[@]}" -eq 1 ]
+          tar -xOf "${archives[0]}" package/package.json > "$RUNNER_TEMP/package.json"
+          name=$(node -p "require(process.env.RUNNER_TEMP + '/package.json').name")
+          version=$(node -p "require(process.env.RUNNER_TEMP + '/package.json').version")
+          npm view "$name" versions --json > "$RUNNER_TEMP/published-versions.json"
+          exists=$(node -e 'const v = require(process.env.RUNNER_TEMP + "/published-versions.json"); console.log([v].flat().includes(process.argv[1]))' "$version")
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+
       - name: Publish package
+        if: steps.check.outputs.exists != 'true'
         working-directory: npm-package
         run: npm publish *.tgz --provenance
