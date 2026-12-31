@@ -6526,6 +6526,33 @@ async def summarize_document(
     )
 
 
+@mcp.tool(
+    description=(
+        "Check whether legal citations are real: one citation, a list, pasted text, or a document. Returns each citation's status with a link to our law library, or to a public legal source when the library does not hold it."
+    )
+)
+async def check_citations(
+    ctx: Context,
+    citations: list[str] | None = None,
+    inline_text: str | None = None,
+    document_id: str | None = None,
+    s3_links: list[str] | None = None,
+    case_id: str | None = None,
+    app_id: str | None = None,
+    document_name: str | None = None,
+) -> dict:
+    optional = {
+        "citations": citations,
+        "inlineText": inline_text,
+        "documentId": document_id,
+        "s3Links": s3_links,
+        "caseId": case_id,
+        "appId": app_id,
+        "documentName": document_name,
+    }
+    return await _post(ctx, "/api/check-citations/", {key: value for key, value in optional.items() if value})
+
+
 @mcp.tool(description="Critique a document for accuracy, quality, and legal soundness.")
 async def doc_critique(
     ctx: Context,

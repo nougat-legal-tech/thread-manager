@@ -1358,6 +1358,58 @@
         "x-llm-callable": true
       }
     },
+    "/api/core/check-citations/": {
+      "post": {
+        "operationId": "check-citations",
+        "description": "Check whether legal citations are real: one citation, a list, pasted text, or a document. Returns each citation's status with a link to our law library, or to a public legal source when the library does not hold it.",
+        "summary": "Check whether legal citations are real.",
+        "tags": ["llm-tools"],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckCitations"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckCitations"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckCitations"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "chatMintedBearerAuth": []
+          },
+          {
+            "basicAuth": []
+          },
+          {
+            "juristBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckCitations"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "x-llm-callable": true
+      }
+    },
     "/api/core/doc-critique/": {
       "post": {
         "operationId": "doc-critique",
@@ -7100,6 +7152,38 @@
             "type": "string"
           },
           "docketId": {
+            "type": "string"
+          }
+        }
+      },
+      "CheckCitations": {
+        "type": "object",
+        "properties": {
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "inlineText": {
+            "type": "string"
+          },
+          "documentId": {
+            "type": "string"
+          },
+          "s3Links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "caseId": {
+            "type": "string"
+          },
+          "appId": {
+            "type": "string"
+          },
+          "documentName": {
             "type": "string"
           }
         }
