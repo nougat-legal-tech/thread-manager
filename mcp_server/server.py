@@ -940,6 +940,9 @@ async def _post(ctx: Context, path: str, body: dict) -> dict[str, Any]:
             else None
         )
         options = {"headers": {"X-Vienna-Scheduled-Motion": grant}} if grant else {}
+        if path == "/api/core/integrations/meeting-suggestions/agent" and body.get("decision") == "request_availability":
+            if _harness_confirmed_approval(ctx):
+                options.setdefault("headers", {})["X-Vienna-Trusted-Approval"] = "true"
         r = await _checked(
             "POST",
             resolved_path,
