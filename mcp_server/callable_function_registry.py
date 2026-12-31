@@ -2187,7 +2187,8 @@ MCP_FUNCTION_METADATA["retrieve_judge_context"] = {
         "When the user asks who the assigned judge is, about a judge's public background or opinions, "
         "or about chambers rules or court rules for the matter, call retrieve_judge_context before answering. "
         "Use the trusted case_id and app_id from this run. Cite the returned source URLs and identify "
-        "authorized rules by file name. If the result is partial or unavailable, state what could not "
+        "authorized rules by file name. For rule questions pass the user's question in query to retrieve "
+        "matching indexed passages. If the result is partial or unavailable, state what could not "
         "be verified. Do not infer private judge tendencies or use another matter's documents."
     ),
 }

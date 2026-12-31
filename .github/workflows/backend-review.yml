@@ -419,7 +419,7 @@ jobs:
 
       # JuristAI: ensure the Linux sharp native binary is present (lockfile may be generated on Windows).
       - name: Ensure Linux sharp runtime
-        run: SHARP_IGNORE_GLOBAL_LIBVIPS=1 npm install --no-save --package-lock=false --include=optional --os=linux --cpu=x64 --libc=glibc sharp@0.35.4
+        run: SHARP_IGNORE_GLOBAL_LIBVIPS=1 npm install --no-save --package-lock=false --include=optional --os=linux --cpu=x64 --libc=glibc sharp@0.35.6
 
       # mongodb-memory-server cold-downloads a ~122MB MongoDB binary into
       # ~/.cache/mongodb-binaries on first use — inside a 15s beforeAll hook, which is a

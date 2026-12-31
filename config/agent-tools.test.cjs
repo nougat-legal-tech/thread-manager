@@ -5,7 +5,16 @@ test('roster guidance preserves existing instructions and is idempotent', () => 
   expect(instructions.startsWith('Existing guidance')).toBe(true);
   expect(instructions).toContain('call retrieve_case_individuals');
   expect(instructions).toContain('call retrieve_judge_context');
+  expect(instructions).toContain('user question in query');
   expect(withRosterInstruction(instructions)).toBe(instructions);
+});
+
+test('updates previously installed judge guidance without duplicating it', () => {
+  const previous = 'For questions about the assigned judge, judicial background, opinions, chambers rules, or court rules in the active case, call retrieve_judge_context after the roster lookup using the same active case scope. Cite the returned source URLs, use only case-authorized rule uploads, and do not infer judicial tendencies or outcomes.';
+  const updated = withRosterInstruction(`Existing guidance\n\n${previous}`);
+  expect(updated).not.toContain(previous);
+  expect(updated).toContain('user question in query');
+  expect(withRosterInstruction(updated)).toBe(updated);
 });
 
 test('agent tool attachment binds the case roster MCP tool and is idempotent', () => {

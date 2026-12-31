@@ -3109,7 +3109,7 @@ async def delete_case_individual(
         "judge/court rules. This returns only public judge profile facts and rule references authorized for this case; "
         "do not infer private judge tendencies or use another matter's documents. Cite each profileFacts item with "
         "the url of its sourceIds and name rule documents by fileName. For questions requiring rule text, "
-        "use search_documents_for_excerpts in the same authorized case and app, and use only passages "
+        "pass the user's question in query to retrieve indexed rule passages. Use only passages "
         "whose file identifiers match the returned rules. Keep document excerpts separate from message "
         "content and cite the document name. If a rule is not indexed, report that limitation. "
         "When status is no_judge, unavailable, or "
@@ -3117,7 +3117,9 @@ async def delete_case_individual(
         "whatsapp, live_zoom, live_teams) when known so the result fits that channel."
     )
 )
-async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str, channel: str = "") -> dict:
+async def retrieve_judge_context(
+    ctx: Context, case_id: str, app_id: str, channel: str = "", query: str = ""
+) -> dict:
     """Read the case-authorized canonical judge context through Django."""
     body = {"caseId": case_id, "appId": app_id}
     if channel:
@@ -3126,7 +3128,7 @@ async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str, channe
     if not isinstance(payload, dict) or payload.get("ok") is not True:
         raise ValueError("Judge context lookup failed authorization or retrieval.")
     # Agents get the bounded spec DTO; full source ledgers stay with the UI.
-    return {
+    result = {
         **{
             key: payload.get(key)
             for key in ("caseId", "appId", "status", "asOf", "profileFacts", "opinions", "rules", "sources")
@@ -3143,6 +3145,36 @@ async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str, channe
             if isinstance(judge, dict)
         ],
     }
+    rules = result.get("rules") or []
+    allowed_ids = {
+        str(rule["fileId"]) for rule in rules
+        if isinstance(rule, dict) and rule.get("fileId")
+    }
+    if query.strip() and allowed_ids:
+        try:
+            search = await _post(ctx, "/api/core/judge-rules/passages/", {
+                "caseId": case_id, "appId": app_id, "query": query.strip(),
+            })
+            citations = search.get("citations") if isinstance(search, dict) else None
+            if not isinstance(citations, list):
+                result["rulePassagesStatus"] = "unavailable"
+            else:
+                result["rulePassages"] = [
+                    {
+                        "fileId": str(item.get("file_id") or item.get("fileId")),
+                        "page": item.get("page"),
+                        "passage": str(item.get("passage") or item.get("snippet") or "")[:4000],
+                    }
+                    for item in citations
+                    if isinstance(item, dict)
+                    and str(item.get("file_id") or item.get("fileId") or "") in allowed_ids
+                    and (item.get("passage") or item.get("snippet"))
+                ][:10]
+                result["rulePassagesStatus"] = "available" if result["rulePassages"] else "no_matches"
+        except Exception as exc:  # noqa: BLE001 - optional indexing must not hide the profile
+            logging.getLogger(__name__).warning("judge_rule_search_unavailable error_type=%s", type(exc).__name__)
+            result["rulePassagesStatus"] = "unavailable"
+    return result
 
 
 @mcp.tool(description="Search cases and dockets by keyword, docket number, or jurisdiction.")

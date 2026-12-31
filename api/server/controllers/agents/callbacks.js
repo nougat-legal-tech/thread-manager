@@ -32,6 +32,7 @@ const {
   getToolInputValidationDetails,
   captureSubagentIdentity,
   collectToolCallIds,
+  servedByFallback,
 } = require('@librechat/api');
 const { createToolCall } = require('~/models');
 const { processFileCitations } = require('~/server/services/Files/Citations');
@@ -162,6 +163,14 @@ class ModelEndHandler {
         return;
       }
       let taggedUsage = contextualizeModelUsage(usage, metadata, agentContext);
+      const fallbackServed = servedByFallback(
+        agentContext?.provider,
+        metadata?.__invoked_provider,
+        metadata?.__invoked_model,
+      );
+      if (fallbackServed) {
+        logger.warn('agent_served_by_fallback', fallbackServed);
+      }
       /** Hidden intermediate sequential-agent calls are billed but never shown.
        *  Tag them non-primary on the COLLECTED usage too (not just the emit) so
        *  recordCollectedUsage excludes their output from the parent's tokenCount

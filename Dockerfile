@@ -148,7 +148,7 @@ RUN node -e 'const fs=require("fs"); const p="package.json"; const pkg=JSON.pars
     fflate@0.8.3 \
     ip-address@10.3.1 \
     pdfjs-dist@6.2.108 \
-    sharp@0.35.4 \
+    sharp@0.35.6 \
     winston-daily-rotate-file@5.0.0 \
     @opentelemetry/sdk-node@0.221.0 \
     && rm -rf /app/api/node_modules/sharp /app/packages/api/node_modules/sharp \
