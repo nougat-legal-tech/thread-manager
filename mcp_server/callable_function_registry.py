@@ -4046,8 +4046,8 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         "name": "generate_formation_package",
         "categoryId": "company_operations",
         "description": (
-            "Draft the full incorporation document set into a newly created company workspace. Drafts only; "
-            "nothing is filed with a state and no payment is taken."
+            "Draft the full incorporation document set into a newly created company workspace, or file that "
+            "company with the state. Filing is a separate approval, and the user pays on a secure Stripe page."
         ),
         "appIds": ["4"],
         "requiresCaseId": True,
@@ -4070,7 +4070,19 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
             "questions and the defaults that would apply; ask the open questions and re-propose rather than "
             "approving. Wait for explicit user approval before approving and executing. Say plainly that the "
             "documents are drafts and that nothing has been filed with the state or paid; never ask for card "
-            "numbers, SSNs or ITINs."
+            "numbers, SSNs or ITINs. "
+            "When the user asks to file with the state, propose seriesai.formation.filing with the same intake plus "
+            "contact_email (for the filing) and principal_address as an object with line1, line2, city, state and "
+            "postal_code. Ask for anything the proposal says is missing. If the proposal says filing is not "
+            "switched on, tell the user that. The preview is a price quote: show the state fee, the filing "
+            "service and registered agent fee, the Nougat fee and the total. Mention that the filing uses the "
+            "filing provider's registered agent unless use_provider_registered_agent is false and "
+            "registered_agent (name, address) is given. An approval to draft documents is never an approval to "
+            "file: approve and execute the filing only after the user approves that exact total. Then send the "
+            "returned checkoutUrl as the payment link and say nothing is filed until they pay and the state "
+            "accepts it. For filing status, read formationFiling from get_seriesai_company_details and repeat "
+            "its statusText; if that field is absent, filing is not switched on. Say the company is filed only when "
+            "status is accepted."
         ),
     },
     *(

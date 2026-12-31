@@ -7443,6 +7443,11 @@ def _otter_conversations_receipt(result: Any) -> dict:
     }
 
 
+@mcp.tool(description="Check the caller's connected Otter.ai workspace status (read-only).")
+async def otter_get_workspace(ctx: Context) -> dict:
+    return await _get(ctx, "/api/integrations/otter")
+
+
 @mcp.tool(description="List the caller's synced Otter.ai meetings, newest first, optionally filtered by text.")
 async def otter_list_conversations(ctx: Context, query: str | None = None, limit: int | None = 20) -> dict:
     result = await _get(ctx, "/api/integrations/otter/conversations", {"q": query, "limit": limit})
