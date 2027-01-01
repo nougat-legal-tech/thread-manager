@@ -132,6 +132,52 @@ describe('BookmarkForm - Bookmark Editing', () => {
     mockGetQueryData.mockReturnValue([]);
   });
 
+  describe('A tag list reload while the form is open', () => {
+    it('keeps typed text when the form is handed a new copy of the bookmark', () => {
+      const bookmark = createMockBookmark({ tag: 'Recipes', description: 'Dinner' });
+      const form = (current: TConversationTag) => (
+        <BookmarkForm
+          bookmark={current}
+          mutation={
+            { mutate: mockMutate, isLoading: false } as unknown as React.ComponentProps<
+              typeof BookmarkForm
+            >['mutation']
+          }
+          formRef={formRef}
+        />
+      );
+      const { rerender } = render(form(bookmark));
+      fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Lunch' } });
+
+      rerender(form({ ...bookmark }));
+
+      expect(screen.getByLabelText('Description')).toHaveValue('Lunch');
+    });
+
+    it('still resets the fields when a different bookmark value is received', () => {
+      const bookmark = createMockBookmark({ tag: 'Recipes', description: 'Dinner' });
+      const form = (current: TConversationTag) => (
+        <BookmarkForm
+          bookmark={current}
+          mutation={
+            { mutate: mockMutate, isLoading: false } as unknown as React.ComponentProps<
+              typeof BookmarkForm
+            >['mutation']
+          }
+          formRef={formRef}
+        />
+      );
+      const { rerender } = render(form(bookmark));
+      fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'Lunch' } });
+
+      rerender(form({ ...bookmark, tag: 'Travel', description: 'Hotels' }));
+
+      expect(screen.getByLabelText('Title')).toHaveValue('Travel');
+      expect(screen.getByLabelText('Description')).toHaveValue('Hotels');
+      expect(mockMutate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Editing only the description (tag unchanged)', () => {
     it('should allow submitting when only the description is changed', async () => {
       const existingBookmark = createMockBookmark({
