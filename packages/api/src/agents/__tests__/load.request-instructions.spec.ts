@@ -26,6 +26,11 @@ jest.mock('~/app/config', () => ({
   getCustomEndpointConfig: jest.fn(),
 }));
 
+const mockIsBedrockAllowed = jest.fn();
+jest.mock('~/utils/bedrockAccount', () => ({
+  isBedrockAllowedForAccount: () => mockIsBedrockAllowed(),
+}));
+
 const makeAgent = (overrides: Partial<Agent> = {}): Agent =>
   ({
     id: 'agent_case_context',
@@ -211,5 +216,26 @@ describe('loadAgent request instructions', () => {
 
     expect(result?.additional_instructions).toBe('Existing dynamic context.');
     expect(result?.instructions).toBe('Stored author instructions.');
+  });
+});
+
+describe('loadAgent Bedrock routing', () => {
+  const load = () => {
+    const params = makeParams();
+    const config = { endpoints: { agents: { bedrockModel: 'us.openai.gpt-5.6-luna' } } };
+    return loadAgent({ ...params, req: { ...params.req, config } } as unknown as LoadAgentParams, {
+      getAgent: jest.fn(async () => makeAgent({ provider: 'openAI' })),
+      getMCPServerTools: jest.fn(),
+    });
+  };
+
+  test('runs the agent on Bedrock in the old AWS account', async () => {
+    mockIsBedrockAllowed.mockResolvedValueOnce(true);
+    expect(await load()).toMatchObject({ provider: 'bedrock', model: 'us.openai.gpt-5.6-luna' });
+  });
+
+  test('keeps the agent on its own provider in any other account', async () => {
+    mockIsBedrockAllowed.mockResolvedValueOnce(false);
+    expect(await load()).toMatchObject({ provider: 'openAI', model: 'gpt-4o' });
   });
 });

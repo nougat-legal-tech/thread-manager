@@ -1372,6 +1372,13 @@ export const agentsEndpointSchema = baseEndpointSchema
         })
         .optional(),
       allowedProviders: z.array(z.union([z.string(), eModelEndpointSchema])).optional(),
+      /**
+       * Bedrock model or inference profile that serves every saved agent whose own provider
+       * is OpenAI, Azure OpenAI or Anthropic. Those agents then run on Bedrock alone, with
+       * no direct-provider call and no provider fallbacks. Omit to keep each agent on its
+       * own provider.
+       */
+      bedrockModel: z.string().min(1).optional(),
       capabilities: z
         .array(z.nativeEnum(AgentCapabilities))
         .optional()

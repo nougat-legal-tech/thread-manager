@@ -112,6 +112,7 @@ import { resolveAttachedWorkspaceCommandTimeoutMax } from '~/code/command';
 import { assertModelBoundContent } from '../middleware/modelBoundContent';
 import { isImplicitStatefulCodeRouteAvailable } from '../code/config';
 import { registerMemoryTools, memoryToolUsageGuard } from './memory';
+import { isBedrockAllowedForAccount } from '~/utils/bedrockAccount';
 import { applyIntentLabels, sanitizeIntentLabels } from './intent';
 import { ContentFilterError } from '../middleware/contentFilter';
 import { resolveToolRoleGrants } from '~/tools/rolePermissions';
@@ -2268,7 +2269,10 @@ export async function initializeAgent(
 
   const modelParameters = { ...options.llmConfig } as Record<string, unknown>;
   if (agent.provider === Providers.OPENAI || agent.provider === Providers.AZURE) {
-    const sameModelOnBedrock = bedrockOpenAIProfile(modelParameters.model);
+    const bedrockAllowed = await isBedrockAllowedForAccount();
+    const sameModelOnBedrock = bedrockAllowed
+      ? bedrockOpenAIProfile(modelParameters.model)
+      : undefined;
     const providerFallbacks = [
       ...(sameModelOnBedrock
         ? [
@@ -2283,10 +2287,14 @@ export async function initializeAgent(
         clientOptions: { model: 'claude-haiku-5-5', maxTokens: 4096 },
         maxContextTokens: 100_000,
       },
-      {
-        provider: Providers.BEDROCK,
-        clientOptions: { model: 'amazon.nova-pro-v1:0', maxTokens: 4096 },
-      },
+      ...(bedrockAllowed
+        ? [
+            {
+              provider: Providers.BEDROCK,
+              clientOptions: { model: 'amazon.nova-pro-v1:0', maxTokens: 4096 },
+            },
+          ]
+        : []),
     ];
     const configuredFallbacks = Array.isArray(modelParameters.fallbacks)
       ? modelParameters.fallbacks.filter((fallback) => {

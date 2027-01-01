@@ -65,3 +65,28 @@ export function servedByFallback(
     ...(typeof invokedModel === 'string' && invokedModel ? { servedModel: invokedModel } : {}),
   };
 }
+
+const BEDROCK_ROUTED_PROVIDERS: ReadonlySet<string> = new Set([
+  'openAI',
+  'azureOpenAI',
+  'anthropic',
+]);
+
+export interface BedrockRoute {
+  provider: 'bedrock';
+  model: string;
+}
+
+/**
+ * Resolves the Bedrock model that replaces a direct-provider agent's own when
+ * the deployment sets `endpoints.agents.bedrockModel`. The agent then runs on
+ * Bedrock as its primary, so it keeps its system prompt during a direct-provider
+ * outage instead of dropping to a prompt-less fallback.
+ */
+export function bedrockRoute(provider: unknown, bedrockModel: unknown): BedrockRoute | undefined {
+  if (typeof provider !== 'string' || !BEDROCK_ROUTED_PROVIDERS.has(provider)) {
+    return undefined;
+  }
+  const model = typeof bedrockModel === 'string' ? bedrockModel.trim() : '';
+  return model ? { provider: 'bedrock', model } : undefined;
+}

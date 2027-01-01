@@ -1,6 +1,7 @@
 const axios = require('axios');
 const {
   isEnabled,
+  isBedrockAllowedForAccount,
   getReferencedQuotes,
   mergeQuotedText,
   getBoundedAskUserAnswerValues,
@@ -97,6 +98,9 @@ async function moderateWithClaudeThenBedrock(input) {
     }
   }
 
+  if (!(await isBedrockAllowedForAccount())) {
+    throw new Error('bedrock_disabled_for_account');
+  }
   const response = await moderationBedrock.send(
     new ConverseCommand({
       modelId: MODERATION_BEDROCK_MODEL,

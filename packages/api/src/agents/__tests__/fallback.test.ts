@@ -1,4 +1,4 @@
-import { bedrockOpenAIProfile, servedByFallback } from '../fallback';
+import { bedrockOpenAIProfile, servedByFallback, bedrockRoute } from '../fallback';
 
 describe('bedrockOpenAIProfile', () => {
   it.each([
@@ -34,5 +34,25 @@ describe('servedByFallback', () => {
     expect(servedByFallback('openAI', 'openAI', 'gpt-4.1')).toBeUndefined();
     expect(servedByFallback('openAI', undefined)).toBeUndefined();
     expect(servedByFallback(undefined, 'bedrock')).toBeUndefined();
+  });
+});
+
+describe('bedrockRoute', () => {
+  it.each(['openAI', 'azureOpenAI', 'anthropic'])('routes a %s agent to Bedrock', (provider) => {
+    expect(bedrockRoute(provider, ' us.openai.gpt-5.6-luna ')).toEqual({
+      provider: 'bedrock',
+      model: 'us.openai.gpt-5.6-luna',
+    });
+  });
+
+  it('leaves the agent alone when no Bedrock model is configured', () => {
+    expect(bedrockRoute('openAI', undefined)).toBeUndefined();
+    expect(bedrockRoute('openAI', '  ')).toBeUndefined();
+  });
+
+  it('leaves other providers alone', () => {
+    expect(bedrockRoute('bedrock', 'us.openai.gpt-5.6-luna')).toBeUndefined();
+    expect(bedrockRoute('google', 'us.openai.gpt-5.6-luna')).toBeUndefined();
+    expect(bedrockRoute(undefined, 'us.openai.gpt-5.6-luna')).toBeUndefined();
   });
 });

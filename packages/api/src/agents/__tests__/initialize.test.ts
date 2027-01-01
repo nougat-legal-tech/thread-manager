@@ -98,6 +98,11 @@ jest.mock('~/utils', () => ({
   getThreadData: (...args: unknown[]) => mockGetThreadData(...args),
 }));
 
+const mockIsBedrockAllowed = jest.fn().mockResolvedValue(true);
+jest.mock('~/utils/bedrockAccount', () => ({
+  isBedrockAllowedForAccount: () => mockIsBedrockAllowed(),
+}));
+
 const mockGetProviderConfig = jest.fn();
 jest.mock('~/endpoints', () => ({
   getProviderConfig: (...args: unknown[]) => mockGetProviderConfig(...args),
@@ -368,6 +373,38 @@ describe('initializeAgent — execution context', () => {
       {
         provider: Providers.BEDROCK,
         clientOptions: { model: 'amazon.nova-pro-v1:0', maxTokens: 4096 },
+      },
+    ]);
+  });
+
+  it('offers only Claude as a fallback outside the old AWS account', async () => {
+    mockIsBedrockAllowed.mockResolvedValueOnce(false);
+    const { agent, req, res, loadTools, db } = createMocks();
+    mockGetProviderConfig.mockReturnValue({
+      overrideProvider: Providers.OPENAI,
+      getOptions: jest.fn().mockResolvedValue({
+        llmConfig: { model: 'gpt-5.4-mini', maxTokens: 2048 },
+      }),
+    });
+
+    const result = await initializeAgent(
+      {
+        req,
+        res,
+        agent,
+        loadTools,
+        endpointOption: { endpoint: EModelEndpoint.agents },
+        allowedProviders: new Set([agent.provider]),
+        isInitialAgent: true,
+      },
+      db,
+    );
+
+    expect((result.model_parameters as { fallbacks?: object[] } | undefined)?.fallbacks).toEqual([
+      {
+        provider: Providers.ANTHROPIC,
+        clientOptions: { model: 'claude-haiku-5-5', maxTokens: 4096 },
+        maxContextTokens: 100_000,
       },
     ]);
   });

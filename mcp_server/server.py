@@ -940,9 +940,6 @@ async def _post(ctx: Context, path: str, body: dict) -> dict[str, Any]:
             else None
         )
         options = {"headers": {"X-Vienna-Scheduled-Motion": grant}} if grant else {}
-        if path == "/api/core/integrations/meeting-suggestions/agent" and body.get("decision") == "request_availability":
-            if _harness_confirmed_approval(ctx):
-                options.setdefault("headers", {})["X-Vienna-Trusted-Approval"] = "true"
         r = await _checked(
             "POST",
             resolved_path,
@@ -2336,29 +2333,14 @@ async def decide_meeting_suggestion(
     ctx: Context,
     app_id: str,
     suggestion_id: str | None = None,
-    decision: Literal["approve", "dismiss", "reschedule", "request_availability"] | None = None,
+    decision: Literal["approve", "dismiss", "reschedule"] | None = None,
     proposed_start_at: str | None = None,
     proposed_end_at: str | None = None,
     confirmation: str | None = None,
     status: str = "pending",
-    counterparty_email: str | None = None,
-    counterparty_name: str | None = None,
-    idempotency_key: str | None = None,
 ) -> dict[str, Any]:
     """Read or explicitly confirm an action on the current user's suggestions."""
     path = "/api/core/integrations/meeting-suggestions/agent"
-    if decision == "request_availability":
-        if confirmation != "REQUEST AVAILABILITY" or not idempotency_key or (
-            _REQUIRE_TRUSTED_APPROVAL_HEADER and not _harness_confirmed_approval(ctx)
-        ):
-            return {"error": "confirmation_required", "message": "Confirm the availability request for this participant."}
-        if not suggestion_id and not counterparty_email:
-            return {"error": "participant_required", "message": "Provide a verified participant email or suggestionId."}
-        return await _post(ctx, path, {
-            "appId": app_id, "decision": decision, "confirmation": confirmation,
-            "suggestionId": suggestion_id, "counterpartyEmail": counterparty_email,
-            "counterpartyName": counterparty_name, "idempotencyKey": idempotency_key,
-        })
     if decision is None:
         if suggestion_id:
             return await _get(ctx, path, {"suggestionId": suggestion_id, "appId": app_id})
@@ -2707,14 +2689,25 @@ async def search_email_messages(
     query: str,
     integration_id: str | None = None,
     case_id: str | None = None,
+    app_id: str | None = None,
     limit: int | None = None,
 ) -> dict:
     if len(str(query or "").strip()) < 2:
-        raise ValueError("query must contain at least 2 characters")
+        return {
+            "ok": False,
+            "error": "invalid_query",
+            "message": "query must contain at least 2 characters.",
+        }
     return await _get(
         ctx,
         "/api/integrations/email/messages/search",
-        {"query": query, "integrationId": integration_id, "caseId": case_id, "limit": limit},
+        {
+            "query": query,
+            "integrationId": integration_id,
+            "caseId": case_id,
+            "appId": app_id,
+            "limit": limit,
+        },
     )
 
 
@@ -3112,7 +3105,7 @@ async def delete_case_individual(
         "judge/court rules. This returns only public judge profile facts and rule references authorized for this case; "
         "do not infer private judge tendencies or use another matter's documents. Cite each profileFacts item with "
         "the url of its sourceIds and name rule documents by fileName. For questions requiring rule text, "
-        "pass the user's question in query to retrieve indexed rule passages. Use only passages "
+        "use search_documents_for_excerpts in the same authorized case and app, and use only passages "
         "whose file identifiers match the returned rules. Keep document excerpts separate from message "
         "content and cite the document name. If a rule is not indexed, report that limitation. "
         "When status is no_judge, unavailable, or "
@@ -3120,9 +3113,7 @@ async def delete_case_individual(
         "whatsapp, live_zoom, live_teams) when known so the result fits that channel."
     )
 )
-async def retrieve_judge_context(
-    ctx: Context, case_id: str, app_id: str, channel: str = "", query: str = ""
-) -> dict:
+async def retrieve_judge_context(ctx: Context, case_id: str, app_id: str, channel: str = "") -> dict:
     """Read the case-authorized canonical judge context through Django."""
     body = {"caseId": case_id, "appId": app_id}
     if channel:
@@ -3131,7 +3122,7 @@ async def retrieve_judge_context(
     if not isinstance(payload, dict) or payload.get("ok") is not True:
         raise ValueError("Judge context lookup failed authorization or retrieval.")
     # Agents get the bounded spec DTO; full source ledgers stay with the UI.
-    result = {
+    return {
         **{
             key: payload.get(key)
             for key in ("caseId", "appId", "status", "asOf", "profileFacts", "opinions", "rules", "sources")
@@ -3148,36 +3139,6 @@ async def retrieve_judge_context(
             if isinstance(judge, dict)
         ],
     }
-    rules = result.get("rules") or []
-    allowed_ids = {
-        str(rule["fileId"]) for rule in rules
-        if isinstance(rule, dict) and rule.get("fileId")
-    }
-    if query.strip() and allowed_ids:
-        try:
-            search = await _post(ctx, "/api/core/judge-rules/passages/", {
-                "caseId": case_id, "appId": app_id, "query": query.strip(),
-            })
-            citations = search.get("citations") if isinstance(search, dict) else None
-            if not isinstance(citations, list):
-                result["rulePassagesStatus"] = "unavailable"
-            else:
-                result["rulePassages"] = [
-                    {
-                        "fileId": str(item.get("file_id") or item.get("fileId")),
-                        "page": item.get("page"),
-                        "passage": str(item.get("passage") or item.get("snippet") or "")[:4000],
-                    }
-                    for item in citations
-                    if isinstance(item, dict)
-                    and str(item.get("file_id") or item.get("fileId") or "") in allowed_ids
-                    and (item.get("passage") or item.get("snippet"))
-                ][:10]
-                result["rulePassagesStatus"] = "available" if result["rulePassages"] else "no_matches"
-        except Exception as exc:  # noqa: BLE001 - optional indexing must not hide the profile
-            logging.getLogger(__name__).warning("judge_rule_search_unavailable error_type=%s", type(exc).__name__)
-            result["rulePassagesStatus"] = "unavailable"
-    return result
 
 
 @mcp.tool(description="Search cases and dockets by keyword, docket number, or jurisdiction.")
@@ -3339,7 +3300,17 @@ async def search_documents(
     ),
 )
 async def search_netdocuments(ctx: Context, query: str) -> dict:
-    return await _get(ctx, "/api/core/integrations/netdocuments/search", {"query": query})
+    try:
+        return await _get(ctx, "/api/core/integrations/netdocuments/search", {"query": query})
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code in {409, 501}:
+            return {
+                "ok": False,
+                "error": "netdocuments_unavailable",
+                "status": exc.response.status_code,
+                "message": "NetDocuments is not connected or search is not configured for this workspace.",
+            }
+        raise
 
 
 @mcp.tool(description="Search documents in the authenticated user's connected iManage Work library.")
@@ -3536,8 +3507,10 @@ async def send_uploaded_documents(
     case_id: str,
     file_ids: list[str] | None = None,
     zip_requested: bool | None = None,
+    app_id: str | None = None,
 ) -> dict:
     payload: dict[str, object] = {"mode": "send", "caseId": case_id, "zip": bool(zip_requested)}
+    _set_payload_value(payload, "appId", app_id)
     if file_ids:
         payload["fileIds"] = file_ids
     return await _post(ctx, "/api/user-document-delivery/", payload)
@@ -6529,33 +6502,6 @@ async def summarize_document(
     )
 
 
-@mcp.tool(
-    description=(
-        "Check whether legal citations are real: one citation, a list, pasted text, or a document. Returns each citation's status with a link to our law library, or to a public legal source when the library does not hold it."
-    )
-)
-async def check_citations(
-    ctx: Context,
-    citations: list[str] | None = None,
-    inline_text: str | None = None,
-    document_id: str | None = None,
-    s3_links: list[str] | None = None,
-    case_id: str | None = None,
-    app_id: str | None = None,
-    document_name: str | None = None,
-) -> dict:
-    optional = {
-        "citations": citations,
-        "inlineText": inline_text,
-        "documentId": document_id,
-        "s3Links": s3_links,
-        "caseId": case_id,
-        "appId": app_id,
-        "documentName": document_name,
-    }
-    return await _post(ctx, "/api/check-citations/", {key: value for key, value in optional.items() if value})
-
-
 @mcp.tool(description="Critique a document for accuracy, quality, and legal soundness.")
 async def doc_critique(
     ctx: Context,
@@ -7639,6 +7585,7 @@ async def propose_automation(
     scope_type: str = "user",
     scope_id: str | None = None,
     app_id: str | None = None,
+    case_id: str | None = None,
     time_zone: str | None = None,
     delivery_channels: list[str] | None = None,
     action_policy: str = "read_only",
@@ -7652,6 +7599,8 @@ async def propose_automation(
 ) -> dict:
     """Save an automation proposal; the user must confirm before it runs."""
     spec = {"reportId": report_id} if kind == "report" else {"prompt": prompt}
+    if kind != "report" and case_id is not None and str(case_id).strip():
+        spec["caseId"] = str(case_id).strip()
     if include_matter_files or any(
         value is not None
         for value in (research_case_id, public_research_query, research_matter_selector, research_motion)
@@ -7707,7 +7656,9 @@ async def list_automations(ctx: Context, scope_type: str | None = None) -> dict:
         "List ready-made recurring automations that fit this user's role and workspace and that they do not "
         "already have (for example a daily deadlines brief for an associate, a weekly management digest for a "
         "partner). Use when the user asks what you can do for them regularly, what they could automate, or during "
-        "onboarding. Offer at most a few, in plain words; never set one up without asking."
+        "onboarding. For a preview without saving, use the returned description and cadence to explain "
+        "the matching template. Offer at most a few, in plain words. Do not call use_automation_template "
+        "unless the user wants a proposal saved."
     )
 )
 async def suggest_automations(ctx: Context, app_id: str) -> dict:

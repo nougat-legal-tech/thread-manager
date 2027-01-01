@@ -1556,8 +1556,7 @@ MCP_FUNCTION_METADATA["decide_meeting_suggestion"] = {
         "List only the authenticated user's suggestions. Use a returned suggestionId. Before booking, dismissing, "
         "or rescheduling, obtain explicit confirmation for that exact action and pass its matching confirmation "
         "phrase. For reschedule pass a timezone-qualified ISO 8601 time. "
-        "For availability outreach, use request_availability with a verified participant or suggestion ID, "
-        "a stable idempotency key and explicit confirmation. This does not book a meeting."
+        "This operation does not send availability-request email."
     ),
 }
 
@@ -1824,7 +1823,9 @@ MCP_FUNCTION_METADATA["suggest_automations"] = {
     "returnsInlineResult": True,
     "invocationGuidance": (
         "Read the ready-made recurring automations that fit this user's role and workspace. Offer a few in "
-        "plain words when they ask what could be automated; never set one up without asking."
+        "plain words when they ask what could be automated. For a preview without saving, use the returned "
+        "description and cadence to explain the matching template. Never call use_automation_template unless "
+        "the user wants a proposal saved."
     ),
 }
 MCP_FUNCTION_METADATA["use_automation_template"] = {
@@ -2077,7 +2078,7 @@ MCP_FUNCTION_METADATA["list_uploaded_documents"] = {
     ),
 }
 MCP_FUNCTION_METADATA["send_uploaded_documents"] = {
-    "trustedScopeBindings": {"case_id": "caseId"},
+    "trustedScopeBindings": {"case_id": "caseId", "app_id": "appId"},
     "requiresCaseId": True,
     "mutatesState": True,
     "sendsExternalMessage": True,
@@ -2187,8 +2188,7 @@ MCP_FUNCTION_METADATA["retrieve_judge_context"] = {
         "When the user asks who the assigned judge is, about a judge's public background or opinions, "
         "or about chambers rules or court rules for the matter, call retrieve_judge_context before answering. "
         "Use the trusted case_id and app_id from this run. Cite the returned source URLs and identify "
-        "authorized rules by file name. For rule questions pass the user's question in query to retrieve "
-        "matching indexed passages. If the result is partial or unavailable, state what could not "
+        "authorized rules by file name. If the result is partial or unavailable, state what could not "
         "be verified. Do not infer private judge tendencies or use another matter's documents."
     ),
 }
@@ -4046,8 +4046,8 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
         "name": "generate_formation_package",
         "categoryId": "company_operations",
         "description": (
-            "Draft the full incorporation document set into a newly created company workspace, or file that "
-            "company with the state. Filing is a separate approval, and the user pays on a secure Stripe page."
+            "Draft the full incorporation document set into a newly created company workspace. Drafts only; "
+            "nothing is filed with a state and no payment is taken."
         ),
         "appIds": ["4"],
         "requiresCaseId": True,
@@ -4075,14 +4075,18 @@ _INTENT_HANDLER_ONLY_FUNCTION_RECORDS = (
             "contact_email (for the filing) and principal_address as an object with line1, line2, city, state and "
             "postal_code. Ask for anything the proposal says is missing. If the proposal says filing is not "
             "switched on, tell the user that. The preview is a price quote: show the state fee, the filing "
-            "service and registered agent fee, the Nougat fee and the total. Mention that the filing uses the "
+            "service and registered agent fee, the Nougat fee and the total. If agentRenewalCents is above zero, say "
+            "before approval that the registered agent renews every year at that price, first charged one year after "
+            "payment, and can be turned off on the State filing page. Mention that the filing uses the "
             "filing provider's registered agent unless use_provider_registered_agent is false and "
             "registered_agent (name, address) is given. An approval to draft documents is never an approval to "
             "file: approve and execute the filing only after the user approves that exact total. Then send the "
             "returned checkoutUrl as the payment link and say nothing is filed until they pay and the state "
             "accepts it. For filing status, read formationFiling from get_seriesai_company_details and repeat "
-            "its statusText; if that field is absent, filing is not switched on. Say the company is filed only when "
-            "status is accepted."
+            "its statusText; if that field is absent, filing is not switched on. If canCorrect is true, give the "
+            "failureReason and send the user to filingPage to fix it at no extra charge. Send renewal questions or "
+            "changes (agentRenewal) to filingPage too; never say you turned renewal off. Say the company is filed "
+            "only when status is accepted."
         ),
     },
     *(
@@ -4143,6 +4147,29 @@ def get_function_record(identifier: Any) -> dict[str, Any]:
             return deepcopy(projected)
     message = f"Unknown callable function: {function_id}"
     raise KeyError(message)
+
+
+for _contact_tool, _contact_inputs in {
+    "series_ai_invite_external_participant": ["appId", "organizationId", "primaryContactEmail"],
+    "series_ai_request_signatures_via_email": ["appId", "organizationId", "documentInstanceId", "signers"],
+    "series_ai_send_round_update": ["appId", "organizationId", "roundId"],
+}.items():
+    MCP_FUNCTION_METADATA[_contact_tool] = {
+        "surfaces": ["chat_proxy", "intent_handler", "mcp", "chat_run"],
+        "appIds": ["3", "4"],
+        "requiredInputs": _contact_inputs,
+        "requiresCaseId": False,
+        "mutatesState": True,
+        "startsAsyncWorkflow": False,
+        "sendsExternalMessage": True,
+        "sendsUserEmail": True,
+        "requiresExplicitConfirmation": True,
+        "returnsInlineResult": True,
+        "invocationGuidance": (
+            "Show the exact recipient, document or round, and message or access being sent. Ask the user to "
+            "approve those details before invoking the contact action."
+        ),
+    }
 
 
 def chat_run_tool_records(app_id: Any = None) -> list[dict[str, Any]]:  # noqa: C901 - one visibility rule per surface

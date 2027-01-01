@@ -12,8 +12,10 @@ jest.mock('@aws-sdk/client-bedrock-runtime', () => ({
   mockBedrockSend: jest.fn(),
 }));
 jest.mock('winston-daily-rotate-file', () => jest.fn());
+const mockBedrockAllowed = jest.fn();
 jest.mock('@librechat/api', () => ({
   isEnabled: () => true,
+  isBedrockAllowedForAccount: () => mockBedrockAllowed(),
   getReferencedQuotes: () => undefined,
   mergeQuotedText: jest.fn(),
   getBoundedAskUserAnswerValues: jest.fn(() => []),
@@ -30,6 +32,7 @@ describe('moderateText', () => {
     jest.clearAllMocks();
     process.env.ANTHROPIC_API_KEY = 'test-key';
     mockBedrockSend.mockReset();
+    mockBedrockAllowed.mockReset().mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -121,6 +124,20 @@ describe('moderateText', () => {
     expect(mockBedrockSend).toHaveBeenCalledTimes(1);
     expect(require('./denyRequest')).toHaveBeenCalledWith(req, res, { type: 'moderation' });
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it('denies the request without calling Bedrock outside the old AWS account', async () => {
+    mockBedrockAllowed.mockResolvedValue(false);
+    axios.post.mockRejectedValue(new Error('provider unavailable'));
+    const req = { body: { text: 'any request' } };
+    const next = jest.fn();
+
+    await moderateText(req, {}, next);
+
+    expect(mockBedrockSend).not.toHaveBeenCalled();
+    expect(require('./denyRequest')).toHaveBeenCalledWith(req, {}, 'error in moderation check');
+    expect(next).not.toHaveBeenCalled();
+    axios.post.mockReset();
   });
 
   it('skips paid Claude moderation when token counting exceeds the budget', async () => {

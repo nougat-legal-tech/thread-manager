@@ -123,9 +123,6 @@ _FUNCTION_CATEGORY_OVERRIDES = {
     # Firm procedures the assistant reads before a task (skill store).
     "skills_list": "documents_research",
     "read_skill": "documents_research",
-    "check_citations": "documents_research",
-    # The function index itself; no capability word in its name.
-    "browse_function_map": "integrations_admin",
     "prepare_diligence_room": "company_operations",
     # Judge profiles and court rules are scoped to the selected case.
     "retrieve_judge_context": "case_management",

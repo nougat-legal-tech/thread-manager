@@ -57,6 +57,11 @@ interface:
 endpoints:
   agents:
     disableBuilder: true
+    # On the old AWS account (730335261767) Vienna runs on Bedrock only, through
+    # the task role, with no direct OpenAI or Anthropic call. Same model as the
+    # chat proxy. Every other deployment ignores this and keeps the agent's own
+    # provider; see packages/api/src/utils/bedrockAccount.ts.
+    bedrockModel: us.openai.gpt-5.6-luna
     # Tool approval stays OFF on purpose. A tool matched by an `ask` rule
     # pauses the run (status requires_action) until a client posts a decision
     # to LibreChat's resume route. Our callers (chat proxy, Django run

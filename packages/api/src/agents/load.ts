@@ -24,10 +24,12 @@ import {
 import { ASK_USER_QUESTION_TOOL_NAME } from '~/agents/hitl/askUserQuestionTool';
 import { resolveResponseAppInstructionsForRequest } from './appPrompt';
 import { synthesizeBackgroundToolOptions } from '~/agents/background';
+import { isBedrockAllowedForAccount } from '~/utils/bedrockAccount';
 import { mergeSynthesizedToolOptions } from '~/agents/selection';
 import { synthesizeIntentToolOptions } from '~/agents/intent';
 import { getCustomEndpointConfig } from '~/app/config';
 import { selectToolsForApp } from './appTools';
+import { bedrockRoute } from './fallback';
 
 const { mcp_all, mcp_delimiter } = Constants;
 type ModelParametersWithPromptPrefix = AgentModelParameters & { promptPrefix?: string | null };
@@ -341,6 +343,13 @@ export async function loadAgent(
     typeof req.body?.instructions === 'string' ? req.body.instructions.trim() : '';
   const appId = req.body?.appId ?? req.body?.additionalModelRequestFields?.appId;
   agent.tools = selectToolsForApp(agent.tools, appId);
+  const route = bedrockRoute(agent.provider, req.config?.endpoints?.agents?.bedrockModel);
+  /** Outside the old AWS account the agent keeps its own provider. */
+  if (route && (await isBedrockAllowedForAccount())) {
+    agent.provider = route.provider;
+    agent.model = route.model;
+    agent.model_parameters = { model: route.model } as Agent['model_parameters'];
+  }
   const appInstructions = await resolveResponseAppInstructionsForRequest(req, appId);
   const requestTaskInstructions = stripAppInstructions(requestInstructions, appInstructions);
 
