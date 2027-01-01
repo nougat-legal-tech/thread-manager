@@ -64,6 +64,9 @@ export function createConfigHtmlTextSanitizer() {
       ALLOW_ARIA_ATTR: false,
       RETURN_DOM_FRAGMENT: true,
     });
+    if (fragment === null) {
+      throw new TypeError('Config HTML sanitizer did not return a document fragment');
+    }
     for (const element of fragment.querySelectorAll('br, p, div, ul, ol, li')) {
       element.before(' ');
       element.after(' ');

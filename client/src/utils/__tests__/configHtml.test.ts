@@ -61,6 +61,21 @@ describe('configHtml', () => {
     );
   });
 
+  it('fails closed if the text sanitizer cannot return a document fragment', () => {
+    jest.isolateModules(() => {
+      jest.doMock('dompurify', () => () => ({ sanitize: () => null }));
+      try {
+        const { createConfigHtmlTextSanitizer } =
+          jest.requireActual<typeof import('../configHtml')>('../configHtml');
+        expect(() => createConfigHtmlTextSanitizer()('<p>Text</p>')).toThrow(
+          new TypeError('Config HTML sanitizer did not return a document fragment'),
+        );
+      } finally {
+        jest.dontMock('dompurify');
+      }
+    });
+  });
+
   it('extracts inert text from HTML without exposing markup or executable content', () => {
     const sanitizeText = createConfigHtmlTextSanitizer();
 
