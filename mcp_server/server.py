@@ -929,6 +929,7 @@ async def _post(ctx: Context, path: str, body: dict) -> dict[str, Any]:
                 path
                 in {
                     "/api/generate-motion/",
+                    "/api/generate-motion-step/",
                     "/api/generate-lawsuit/",
                     "/api/finish-drafts-step/",
                     "/api/generate-case-summary/",
@@ -6168,9 +6169,9 @@ async def void_signature_request(
 
 @mcp.tool(
     description=(
-        "Start an asynchronous motion-generation workflow for an authorized case. Supply the motion type, "
-        "supporting context when available, and selected discovery file IDs when exact quotes are requested. "
-        "The drafting Lambda defaults an omitted filing date to today."
+        "Start the reviewed asynchronous motion-generation workflow for an authorized case. Supply its motion type, "
+        "supporting context, and optional court, stage, facts, motion length, and selected discovery file IDs. "
+        "Django applies the authenticated user and case scope and returns a workflow tracking result."
     )
 )
 async def generate_motion(
@@ -6179,6 +6180,14 @@ async def generate_motion(
     motion_type: str,
     support: str | None = None,
     date: str | None = None,
+    motion_name: str | None = None,
+    jurisdiction: str | None = None,
+    court: str | None = None,
+    court_id: str | None = None,
+    stage: str | None = None,
+    stage_reason: str | None = None,
+    facts: str | None = None,
+    motion_length: str | None = None,
     include_exact_discovery_quotes: bool = False,
     discovery_file_ids: list[str] | None = None,
     app_id: str | None = None,
@@ -6195,27 +6204,29 @@ async def generate_motion(
     payload: dict[str, object] = {
         "caseId": case_id,
         "motion_type": motion_type,
-        "asyncInvoke": True,
+        "support": support or "",
     }
+    _set_payload_value(payload, "date", date)
+    _set_payload_value(payload, "motionName", motion_name)
+    _set_payload_value(payload, "jurisdiction", jurisdiction)
+    _set_payload_value(payload, "court", court)
+    _set_payload_value(payload, "courtId", court_id)
+    _set_payload_value(payload, "stage", stage)
+    _set_payload_value(payload, "stageReason", stage_reason)
+    _set_payload_value(payload, "facts", facts)
+    _set_payload_value(payload, "motion_length", motion_length)
     _set_payload_value(payload, "jobId", job_id)
     _set_payload_value(payload, "reviewSetId", review_set_id)
     _set_payload_value(payload, "variantId", variant_id)
     _set_payload_value(payload, "variantIndex", variant_index)
     _set_payload_value(payload, "variantCount", variant_count)
     _set_payload_value(payload, "variantAxes", variant_axes)
-    _set_payload_value(payload, "support", support)
-    _set_payload_value(payload, "date", date)
     _set_payload_value(payload, "appId", app_id)
     if include_exact_discovery_quotes:
         payload["includeExactDiscoveryQuotes"] = True
     if discovery_file_ids:
         payload["discoveryFileIds"] = discovery_file_ids
-    return await _post(
-        ctx,
-        "/api/generate-motion/",
-        payload,
-    )
-
+    return await _post(ctx, "/api/generate-motion-step/", payload)
 
 @mcp.tool(description="Search case documents and workspace knowledge for a case via the generic RAG search path.")
 async def rag_search(

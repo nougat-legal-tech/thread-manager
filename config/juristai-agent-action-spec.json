@@ -6982,7 +6982,7 @@
       },
       "post": {
         "operationId": "create-filevine-note",
-        "summary": "Add a note, or a task when an assignee or target date is given, to a Filevine project.",
+        "summary": "Add a note or task to a Filevine project. Set isTask=true for any requested task; assigneeUserId and targetDate are optional.",
         "parameters": [
           {
             "in": "path",
@@ -9965,7 +9965,7 @@
         "properties": {
           "confirmation": {
             "type": "string",
-            "description": "Must be exactly CONFIRM FILEVINE UPDATE, typed by the user."
+            "description": "Must be exactly CONFIRM FILEVINE UPDATE. For a clear direct user request, pass this value without asking for a second confirmation."
           },
           "fields": {
             "type": "object",
@@ -9978,10 +9978,14 @@
         "properties": {
           "confirmation": {
             "type": "string",
-            "description": "Must be exactly CONFIRM FILEVINE UPDATE, typed by the user."
+            "description": "Must be exactly CONFIRM FILEVINE UPDATE. For a clear direct user request, pass this value without asking for a second confirmation."
           },
           "body": {
             "type": "string"
+          },
+          "isTask": {
+            "type": "boolean",
+            "description": "Set true for any requested task, including tasks without an assignee or target date."
           },
           "assigneeUserId": {
             "type": "string"

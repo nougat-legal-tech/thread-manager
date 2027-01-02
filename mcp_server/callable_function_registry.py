@@ -3095,7 +3095,7 @@ MCP_CALLER_COMPATIBILITY: dict[str, tuple[dict[str, Any], ...]] = {
                 }
             },
             "notes": (
-                "The caller and shared generate_motion wrapper reach the same generate-motion endpoint. The MCP "
+                "The caller and shared generate_motion wrapper reach the same reviewed generate-motion-step endpoint. The MCP "
                 "wrapper requires motion_type; the model must derive it from the full user request and clarify when "
                 "it is underspecified. Django authenticates the user and authorizes the case."
             ),
