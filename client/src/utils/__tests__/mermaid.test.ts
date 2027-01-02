@@ -190,6 +190,21 @@ describe('mermaid config', () => {
   describe('sanitizeMermaidSvg', () => {
     const wrap = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
 
+    it('fails closed if the SVG sanitizer cannot return a document fragment', () => {
+      jest.isolateModules(() => {
+        jest.doMock('dompurify', () => () => ({ sanitize: () => null }));
+        try {
+          const { sanitizeMermaidSvg } =
+            jest.requireActual<typeof import('~/utils/mermaid')>('~/utils/mermaid');
+          expect(() => sanitizeMermaidSvg(wrap('<rect width="10"/>'))).toThrow(
+            new TypeError('Mermaid SVG sanitizer did not return a document fragment'),
+          );
+        } finally {
+          jest.dontMock('dompurify');
+        }
+      });
+    });
+
     it('produces valid XML parseable as image/svg+xml', () => {
       const svg = wrap('<rect width="10" height="10"/>');
       const result = sanitizeMermaidSvg(svg);
