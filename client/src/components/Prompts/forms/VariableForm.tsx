@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import supersub from 'remark-supersub';
@@ -65,9 +65,12 @@ const parseFieldConfig = (variable: string): FieldConfig => {
 export default function VariableForm({
   group,
   onClose,
+  onTypedChange,
 }: {
   group: TPromptGroup;
   onClose: () => void;
+  /** Reports whether any field holds text that dismissal would lose. */
+  onTypedChange?: (typed: boolean) => void;
 }) {
   const localize = useLocalize();
   const { user } = useAuthContext();
@@ -103,6 +106,11 @@ export default function VariableForm({
     control,
     name: 'fields',
   });
+
+  const typed = fieldValues.some(({ value }) => value !== '');
+  useEffect(() => {
+    onTypedChange?.(typed);
+  }, [typed, onTypedChange]);
 
   if (!uniqueVariables.length) {
     return null;

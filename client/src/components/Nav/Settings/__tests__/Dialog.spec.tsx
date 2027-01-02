@@ -22,6 +22,14 @@ describe('SettingsDialog', () => {
     expect(screen.getByText('Appearance')).toBeInTheDocument();
   });
 
+  it('allows the title to shrink and wrap without shrinking the close button', () => {
+    render(<SettingsDialog open onOpenChange={jest.fn()} />);
+    const title = screen.getByRole('heading', { name: /settings/i, level: 2 });
+    const close = screen.getByRole('button', { name: /close settings/i });
+    expect(title).toHaveClass('min-w-0', 'flex-1', '[overflow-wrap:anywhere]');
+    expect(close).toHaveClass('shrink-0');
+  });
+
   it('renders the active panel as a tabpanel wired to its trigger', () => {
     render(<SettingsDialog open onOpenChange={jest.fn()} />);
     const panel = screen.getByRole('tabpanel');

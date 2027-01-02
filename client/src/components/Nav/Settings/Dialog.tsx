@@ -72,22 +72,22 @@ export default function SettingsDialog({ open, onOpenChange }: TDialogProps) {
             >
               <DialogTitle
                 as="div"
-                className="flex items-center justify-between border-b border-border-light p-5"
+                className="flex items-center justify-between gap-2 border-b border-border-light p-5"
               >
                 {inDetail ? (
                   <button
                     type="button"
                     onClick={() => setMobileDetail(false)}
-                    className="-ml-1 flex items-center gap-1 rounded-lg p-1 text-text-primary transition-colors hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-border-xheavy"
+                    className="-ml-1 flex min-w-0 flex-1 items-center gap-1 rounded-lg p-1 text-start text-text-primary transition-colors hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-border-xheavy"
                     aria-label={localize('com_ui_back')}
                   >
-                    <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                    <span className="text-lg font-medium">
+                    <ChevronLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">
                       {activeMeta ? localize(activeMeta.labelKey) : localize('com_nav_settings')}
                     </span>
                   </button>
                 ) : (
-                  <h2 className="text-lg font-medium text-text-primary">
+                  <h2 className="min-w-0 flex-1 text-lg font-medium text-text-primary [overflow-wrap:anywhere]">
                     {localize('com_nav_settings')}
                   </h2>
                 )}
@@ -96,7 +96,7 @@ export default function SettingsDialog({ open, onOpenChange }: TDialogProps) {
                   size="icon"
                   onClick={() => onOpenChange(false)}
                   aria-label={localize('com_ui_close_settings')}
-                  className="h-auto w-auto rounded-lg p-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-border-xheavy"
+                  className="h-auto w-auto shrink-0 rounded-lg p-1 text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary focus:outline-none focus:ring-2 focus:ring-border-xheavy"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </Button>
