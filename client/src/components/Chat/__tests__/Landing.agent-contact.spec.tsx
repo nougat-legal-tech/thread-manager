@@ -8,6 +8,7 @@ import Landing from '../Landing';
 let mockConversation: Record<string, unknown> | null = null;
 let mockAgentsMap: Record<string, any> | undefined;
 let mockAssistantMap: Record<string, any> | undefined;
+let mockStartupQuery: { data?: Record<string, unknown>; isError?: boolean } | undefined;
 
 jest.mock('@react-spring/web', () => ({
   easings: {
@@ -35,7 +36,7 @@ jest.mock('~/Providers', () => ({
 }));
 
 jest.mock('~/data-provider', () => ({
-  useGetStartupConfig: () => ({ data: { interface: {} } }),
+  useGetStartupConfig: () => mockStartupQuery ?? { data: { interface: {} } },
   useGetEndpointsQuery: () => ({ data: {} }),
 }));
 
@@ -204,5 +205,67 @@ describe('Landing temporary chat empty state', () => {
     expect(screen.getByText('Welcome')).toBeInTheDocument();
     expect(screen.queryByText('Temporary Chat')).not.toBeInTheDocument();
     expect(screen.getByTestId('convo-icon')).toBeInTheDocument();
+  });
+});
+
+describe('Landing while the startup config loads', () => {
+  beforeEach(() => {
+    mockConversation = null;
+    mockAgentsMap = undefined;
+    mockAssistantMap = undefined;
+    mockStartupQuery = { isError: false };
+  });
+
+  afterEach(() => {
+    mockStartupQuery = undefined;
+  });
+
+  it('waits for the configured welcome instead of showing the default first', () => {
+    const { rerender } = renderLanding();
+    expect(screen.queryByText('Welcome')).not.toBeInTheDocument();
+
+    mockStartupQuery = { data: { interface: { customWelcome: 'Configured welcome' } } };
+    rerender(
+      <RecoilRoot>
+        <Landing centerFormOnLanding={false} />
+      </RecoilRoot>,
+    );
+    expect(screen.getByText('Configured welcome')).toBeInTheDocument();
+    expect(screen.queryByText('Welcome')).not.toBeInTheDocument();
+  });
+
+  it('releases the default welcome if the startup request fails', () => {
+    const { rerender } = renderLanding();
+    expect(screen.queryByText('Welcome')).not.toBeInTheDocument();
+
+    mockStartupQuery = { isError: true };
+    rerender(
+      <RecoilRoot>
+        <Landing centerFormOnLanding={false} />
+      </RecoilRoot>,
+    );
+    expect(screen.getByText('Welcome')).toBeInTheDocument();
+  });
+
+  it('keeps the temporary heading while config is pending', () => {
+    renderLanding({ isTemporary: true });
+    expect(screen.getByText('Temporary Chat')).toBeInTheDocument();
+    expect(screen.queryByText('Welcome')).not.toBeInTheDocument();
+  });
+
+  it('keeps the selected agent name and contact while config is pending', () => {
+    mockConversation = { endpoint: 'agents', agent_id: 'agent-1' };
+    mockAgentsMap = {
+      'agent-1': {
+        id: 'agent-1',
+        name: 'Portal Remote Agent',
+        description: 'Remote Agent Showcase',
+        owner_contact: { name: 'Owner User' },
+      },
+    };
+    renderLanding();
+    expect(screen.getByText('Portal Remote Agent')).toBeInTheDocument();
+    expect(screen.getByText('Owner User')).toBeInTheDocument();
+    expect(screen.queryByText('Welcome')).not.toBeInTheDocument();
   });
 });
