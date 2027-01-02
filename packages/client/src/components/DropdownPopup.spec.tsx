@@ -24,13 +24,34 @@ describe('DropdownPopup', () => {
       );
     }
 
-    const user = userEvent.setup();
-    render(<Example />);
-    act(() => screen.getByRole('button', { name: 'Options' }).focus());
-    await act(async () => {
-      await user.keyboard(key);
+    // JSDOM has no layout: Ariakit otherwise considers every item invisible.
+    // Supply visibility only for this fixture; keep real keyboard and focus behavior.
+    const originalVisibility = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'checkVisibility',
+    );
+    Object.defineProperty(HTMLElement.prototype, 'checkVisibility', {
+      configurable: true,
+      value(this: HTMLElement) {
+        const display = getComputedStyle(this).display;
+        return this.isConnected && !this.closest('[hidden]') && display !== 'none';
+      },
     });
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: item })).toHaveFocus());
+    try {
+      const user = userEvent.setup();
+      render(<Example />);
+      act(() => screen.getByRole('button', { name: 'Options' }).focus());
+      await act(async () => {
+        await user.keyboard(key);
+      });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: item })).toHaveFocus());
+    } finally {
+      if (originalVisibility) {
+        Object.defineProperty(HTMLElement.prototype, 'checkVisibility', originalVisibility);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'checkVisibility');
+      }
+    }
   });
 
   it('restores pointer events on portaled menus so they stay clickable inside modal dialogs', () => {
