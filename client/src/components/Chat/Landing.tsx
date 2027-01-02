@@ -41,7 +41,7 @@ export default function Landing({ centerFormOnLanding }: { centerFormOnLanding: 
   const { conversation } = useChatContext();
   const agentsMap = useAgentsMapContext();
   const assistantMap = useAssistantsMapContext();
-  const { data: startupConfig } = useGetStartupConfig();
+  const { data: startupConfig, isError: startupFailed } = useGetStartupConfig();
   const { data: endpointsConfig } = useGetEndpointsQuery();
   const { user } = useAuthContext();
   const localize = useLocalize();
@@ -130,9 +130,13 @@ export default function Landing({ centerFormOnLanding }: { centerFormOnLanding: 
       ? customWelcome.replace(/{{user.name}}/g, user.name)
       : customWelcome;
 
+  // Wait for the configured welcome rather than animating a default that it will replace.
+  // A failed config request still releases the ordinary greeting.
+  const awaitingConfig = startupConfig == null && !startupFailed;
+  const defaultGreeting = awaitingConfig ? '' : scheduledGreeting;
   const greetingText = isTemporary
     ? localize('com_ui_temporary')
-    : (resolvedWelcome ?? scheduledGreeting);
+    : (resolvedWelcome ?? defaultGreeting);
 
   return (
     <div
