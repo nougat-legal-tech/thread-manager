@@ -43,6 +43,12 @@ const DropdownPopup: React.FC<DropdownProps> = ({
   ...props
 }) => {
   const menu = Ariakit.useMenuStore({ open: isOpen, setOpen: setIsOpen, focusLoop });
+  // A menu that mounts as it opens can lose the focus its trigger requested.
+  React.useEffect(() => {
+    if (isOpen && mountByState === true) {
+      menu.setAutoFocusOnShow(true);
+    }
+  }, [isOpen, mountByState, menu]);
   if (mountByState) {
     return (
       <Ariakit.MenuProvider store={menu}>
