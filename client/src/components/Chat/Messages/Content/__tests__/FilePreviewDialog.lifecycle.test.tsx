@@ -211,7 +211,11 @@ describe('FilePreviewDialog lifecycle', () => {
 
   it('uses the filename extension instead of an XML label for legacy binary files', () => {
     render(
-      <FilePreviewDialog {...props} fileName="legacy.sxw" fileType="application/vnd.sun.xml.writer" />,
+      <FilePreviewDialog
+        {...props}
+        fileName="legacy.sxw"
+        fileType="application/vnd.sun.xml.writer"
+      />,
     );
     expect(screen.getByText('SXW')).toBeInTheDocument();
     expect(mockOwnedPreview).not.toHaveBeenCalled();
