@@ -14,6 +14,7 @@ import {
   getFileExtension,
   getPreviewKind,
   isExtractedTextPreviewLoading,
+  isXmlMime,
   shouldUseExtractedTextPreview,
   shouldUseSharedFileDownload,
 } from './preview';
@@ -78,7 +79,7 @@ function getDisplayType(fileType?: string, fileName?: string): string {
     if (fileType.includes('json')) {
       return 'JSON';
     }
-    if (fileType.includes('xml')) {
+    if (isXmlMime(fileType)) {
       return 'XML';
     }
   }

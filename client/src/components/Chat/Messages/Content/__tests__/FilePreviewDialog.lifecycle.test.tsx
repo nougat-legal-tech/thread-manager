@@ -177,4 +177,47 @@ describe('FilePreviewDialog lifecycle', () => {
     expect(mockUseFilePreview).toHaveBeenLastCalledWith('f1', { enabled: true }, 'public-share');
     expect(screen.getByText('extracted document')).toBeInTheDocument();
   });
+
+  it.each([
+    ['deck.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+    ['report.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+    ['book.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  ])(
+    'offers %s for download without fetching its archive bytes as text',
+    async (fileName, fileType) => {
+      render(<FilePreviewDialog {...props} fileName={fileName} fileType={fileType} />);
+      expect(mockOwnedPreview).not.toHaveBeenCalled();
+      expect(screen.queryByText('com_ui_loading')).toBeNull();
+      expect(screen.getByText('com_ui_preview_unavailable')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: `com_ui_download ${fileName}` }));
+      await waitFor(() =>
+        expect(mockTriggerDownload).toHaveBeenCalledWith('blob:original', fileName),
+      );
+    },
+  );
+
+  it('still previews extracted text for an OOXML document', () => {
+    render(
+      <FilePreviewDialog
+        {...props}
+        fileName="report.docx"
+        fileType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        deliveryPath="text"
+      />,
+    );
+    expect(screen.getByText('extracted document')).toBeInTheDocument();
+    expect(mockOwnedPreview).not.toHaveBeenCalled();
+  });
+
+  it('uses the filename extension instead of an XML label for legacy binary files', () => {
+    render(
+      <FilePreviewDialog
+        {...props}
+        fileName="legacy.sxw"
+        fileType="application/vnd.sun.xml.writer"
+      />,
+    );
+    expect(screen.getByText('SXW')).toBeInTheDocument();
+    expect(mockOwnedPreview).not.toHaveBeenCalled();
+  });
 });

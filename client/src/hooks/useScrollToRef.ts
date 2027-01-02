@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useCallback } from 'react';
 import throttle from 'lodash/throttle';
 import type { RefObject } from 'react';
 
@@ -62,10 +62,14 @@ export default function useScrollToRef({
     [scrollToRef, scrollToRefSmooth],
   );
 
-  const handleSmoothToRef: React.MouseEventHandler<HTMLButtonElement> = (e) => {
-    e.preventDefault();
-    scrollToRefSmooth();
-  };
+  /** Stable, so the memoized scroll button skips the frames of a streaming reply. */
+  const handleSmoothToRef = useCallback<React.MouseEventHandler<HTMLButtonElement>>(
+    (e) => {
+      e.preventDefault();
+      scrollToRefSmooth();
+    },
+    [scrollToRefSmooth],
+  );
 
   return {
     scrollToRef,

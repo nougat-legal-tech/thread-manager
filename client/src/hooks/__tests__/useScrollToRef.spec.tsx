@@ -98,6 +98,41 @@ describe('useScrollToRef lifecycle', () => {
     },
   );
 
+  it('keeps the Jump handler stable across renders and updates it for a new target', () => {
+    let latest: ReturnType<typeof useScrollToRef>['handleSmoothToRef'] | undefined;
+    function Probe({
+      callback,
+      targetRef,
+    }: {
+      callback: () => void;
+      targetRef: RefObject<HTMLDivElement>;
+    }) {
+      latest = useScrollToRef({
+        targetRef,
+        callback,
+        smoothCallback: callback,
+      }).handleSmoothToRef;
+      return <div ref={targetRef} data-testid="end" />;
+    }
+
+    const previousRef = createRef<HTMLDivElement>();
+    const nextRef = createRef<HTMLDivElement>();
+    const previous = jest.fn();
+    const current = jest.fn();
+    const { rerender } = render(<Probe callback={previous} targetRef={previousRef} />, {
+      wrapper: StrictMode,
+    });
+    const first = latest;
+    expect(first).toBeDefined();
+
+    rerender(<Probe callback={current} targetRef={previousRef} />);
+    expect(latest).toBe(first);
+
+    rerender(<Probe callback={current} targetRef={nextRef} />);
+    expect(latest).not.toBe(first);
+    expect(latest).toBeDefined();
+  });
+
   it.each(scrollActions)('cancels queued $label work when the target ref changes', ({ label }) => {
     const callback = jest.fn();
     const previousRef = createRef<HTMLDivElement>();
