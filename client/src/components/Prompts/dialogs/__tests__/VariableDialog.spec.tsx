@@ -11,7 +11,11 @@ let mockOpenChange: ((open: boolean) => void) | undefined;
 jest.mock('@librechat/client', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   return {
-    OGDialog: ({ open, onOpenChange, children }: {
+    OGDialog: ({
+      open,
+      onOpenChange,
+      children,
+    }: {
       open: boolean;
       onOpenChange: (open: boolean) => void;
       children: React.ReactNode;
@@ -19,7 +23,10 @@ jest.mock('@librechat/client', () => {
       mockOpenChange = onOpenChange;
       return open ? React.createElement(React.Fragment, null, children) : null;
     },
-    OGDialogContent: ({ children, onInteractOutside }: {
+    OGDialogContent: ({
+      children,
+      onInteractOutside,
+    }: {
       children: React.ReactNode;
       onInteractOutside?: (event: { preventDefault: () => void }) => void;
     }) => {
@@ -28,14 +35,18 @@ jest.mock('@librechat/client', () => {
     },
     OGDialogTitle: ({ children }: { children: React.ReactNode }) =>
       React.createElement('h2', null, children),
-    Button: ({ variant: _variant, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    Button: ({
+      variant: _variant,
+      ...props
+    }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
       variant?: string;
     }) => React.createElement('button', props),
-    TextareaAutosize: React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
-      maxRows?: number;
-    }>(
-      ({ maxRows: _maxRows, ...props }, ref) => React.createElement('textarea', { ...props, ref }),
-    ),
+    TextareaAutosize: React.forwardRef<
+      HTMLTextAreaElement,
+      React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
+        maxRows?: number;
+      }
+    >(({ maxRows: _maxRows, ...props }, ref) => React.createElement('textarea', { ...props, ref })),
     InputCombobox: () => null,
   };
 });
@@ -68,7 +79,10 @@ jest.mock('~/utils', () => ({
   extractVariableInfo: () => ({
     allVariables: ['name', 'place'],
     uniqueVariables: ['name', 'place'],
-    variableIndexMap: new Map([['name', 0], ['place', 1]]),
+    variableIndexMap: new Map([
+      ['name', 0],
+      ['place', 1],
+    ]),
   }),
 }));
 
@@ -115,7 +129,9 @@ describe('VariableDialog outside dismissal', () => {
     const onClose = jest.fn();
     render(<VariableDialog open={true} group={group} onClose={onClose} />);
     fireEvent.change(screen.getByRole('textbox', { name: 'name' }), { target: { value: 'Ada' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'place' }), { target: { value: 'London' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'place' }), {
+      target: { value: 'London' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'com_ui_submit' }));
     await waitFor(() => expect(mockSubmit).toHaveBeenCalledWith('Hello Ada in London'));
     expect(mockRecordUsage).toHaveBeenCalledWith('prompt-group');
