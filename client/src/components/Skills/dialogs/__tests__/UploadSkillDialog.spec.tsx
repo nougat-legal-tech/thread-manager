@@ -399,4 +399,12 @@ describe('UploadSkillDialog', () => {
     expect(mockMutate).toHaveBeenCalledWith(expect.any(FormData));
     appendSpy.mockRestore();
   });
+
+  it('enables vertical scrolling on the upload dialog content', () => {
+    render(<UploadSkillDialog isOpen={true} setIsOpen={mockSetIsOpen} />);
+
+    const content = screen.getByRole('heading', { name: 'Upload skill' }).parentElement;
+
+    expect(content).toHaveClass('max-h-[85vh]', 'overflow-y-auto');
+  });
 });

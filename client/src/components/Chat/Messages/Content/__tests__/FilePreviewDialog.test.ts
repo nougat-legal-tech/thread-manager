@@ -2,6 +2,7 @@ import { FileSources } from 'librechat-data-provider';
 import {
   getPreviewKind,
   isExtractedTextPreviewLoading,
+  isXmlMime,
   shouldUseExtractedTextPreview,
   shouldUseSharedFileDownload,
 } from '../preview';
@@ -37,5 +38,48 @@ describe('FilePreviewDialog text-source behavior', () => {
     expect(shouldUseSharedFileDownload('share-1', 'file-1')).toBe(true);
     expect(shouldUseSharedFileDownload('share-1', undefined)).toBe(false);
     expect(shouldUseSharedFileDownload(undefined, 'file-1')).toBe(false);
+  });
+
+  it('does not preview OOXML office files as text', () => {
+    const ooxml = 'application/vnd.openxmlformats-officedocument';
+    expect(getPreviewKind('deck.pptx', `${ooxml}.presentationml.presentation`)).toBe(false);
+    expect(getPreviewKind('report.docx', `${ooxml}.wordprocessingml.document`)).toBe(false);
+    expect(getPreviewKind('book.xlsx', `${ooxml}.spreadsheetml.sheet`)).toBe(false);
+    expect(
+      getPreviewKind('report.docx', `${ooxml}.wordprocessingml.document`, FileSources.text),
+    ).toBe('text');
+  });
+
+  it.each([
+    'application/xml',
+    'application/xml; charset=utf-8',
+    'Application/XML',
+    'application/atom+xml',
+    'application/xml-dtd',
+    'image/svg+xml',
+    'text/xml',
+  ])('recognizes true XML media types (%s)', (mime) => {
+    expect(isXmlMime(mime)).toBe(true);
+    expect(getPreviewKind('feed', mime)).toBe('text');
+  });
+
+  it.each([
+    'application/vnd.sun.xml.writer',
+    'application/+xml',
+    'application/foo+xml-bar',
+    'application/xml-',
+    'application/xml/extra',
+    '/xml',
+    'xml',
+  ])('does not treat other XML-looking values as XML (%s)', (mime) => {
+    expect(isXmlMime(mime)).toBe(false);
+    expect(getPreviewKind('opaque', mime)).toBe(false);
+  });
+
+  it('preserves ordinary HTML, JSON and PDF preview kinds', () => {
+    expect(getPreviewKind('web', 'text/html')).toBe('text');
+    expect(getPreviewKind('record', 'application/json')).toBe('text');
+    expect(getPreviewKind('paper', 'application/pdf')).toBe('pdf');
+    expect(getPreviewKind('notes.xml')).toBe('text');
   });
 });
